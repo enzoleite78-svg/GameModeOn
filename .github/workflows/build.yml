@@ -1,0 +1,24 @@
+name: Conferir se compila
+
+# Só confere que o código compila. As versões oficiais são publicadas à mão
+# (Releases), porque o app do celular usa uma chave privada que não fica no GitHub.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          dotnet-quality: 'ga'
+      - name: PC
+        run: dotnet build desktop/GameModeOn.csproj -c Release -o out
