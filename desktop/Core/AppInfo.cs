@@ -10,11 +10,13 @@ namespace GameModeOn.Core
     // 3.4.46: o app se chamava "GameModeHub". Esse nome vai ser de outro projeto: não usar aqui. A passagem dos dados está em Core/MigracaoNome.cs.
     public static class AppInfo
     {
-        public const string Versao = "3.4.47";
+        public const string Versao = "3.4.48";
         public const string Edicao = "Modo Jogo";
         public const string Nome = "GameModeOn";
-        /// <summary>RepositÃ³rio onde saem as releases (usado em "Verificar atualizaÃ§Ãµes").</summary>
-        public const string RepoGitHub = "enzoleite78-svg/GameModeOn";
+        /// <summary>3.4.48: depósito com os .exe de cada versão (lido pelo botão Atualizar e pelo GameModeHub). O código continua no repositório GameModeOn.</summary>
+        public const string RepoGitHub = "enzoleite78-svg/GameModeOn-Arquivos";
+        /// <summary>Página para baixar à mão: a central GameModeHub.</summary>
+        public const string PaginaBaixar = "https://github.com/enzoleite78-svg/GameModeHub/releases/latest";
         /// <summary>NOVO 4.3: repositÃ³rio da loja de addons (catalogo.json + arquivos .gmhaddon).</summary>
         public const string RepoAddons = "enzoleite78-svg/GameModeOn-Addons";
         public const string Criador = "e_Almeida25";

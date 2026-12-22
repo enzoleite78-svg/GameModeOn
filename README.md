@@ -8,7 +8,7 @@ Pensado para quem joga no PC pela TV: sem mouse e sem teclado, tudo pelo celular
 
 ## Baixar
 
-Baixe o **[GameModeHub.exe](https://github.com/enzoleite78-svg/GameModeHub/releases/latest)** e abra. Ele não precisa de instalação: baixa o GameModeOn, confere o arquivo e deixa você escolher:
+Baixe o **[GameModeHub.exe](https://github.com/enzoleite78-svg/GameModeHub/releases/latest/download/GameModeHub.exe)** e abra. Ele não precisa de instalação: baixa o GameModeOn, confere o arquivo e deixa você escolher:
 
 - **Instalar no PC** (recomendado): só para o seu usuário, sem pedir administrador, com atalho no Menu Iniciar.
 - **Portátil**: uma pasta só, com o app e as configurações dentro. Dá para levar no pendrive.
@@ -17,7 +17,7 @@ Você também escolhe ali o que quer ligado (HDR, addons, celular, duas telas e 
 
 **Celular (Android):** baixe o [GameModeOn.apk](https://github.com/enzoleite78-svg/GameModeOn/releases/latest/download/GameModeOn.apk).
 
-Os outros arquivos das Releases são os que o GameModeHub e o botão Atualizar do app usam; não é preciso baixá-los à mão. Ao desinstalar, ele pergunta se você quer apagar também seus modos e configurações (o padrão é **não** apagar). O Windows pode mostrar o aviso do *SmartScreen*, porque os programas ainda não são assinados digitalmente.
+Ao desinstalar, ele pergunta se você quer apagar também seus modos e configurações (o padrão é **não** apagar). O Windows pode mostrar o aviso do *SmartScreen*, porque os programas ainda não são assinados digitalmente.
 
 **Já usava este app quando ele se chamava GameModeHub (até a 3.4.45)?** Use o botão Atualizar de sempre ou instale pelo Hub, que hoje é outro programa: modos, perfis e celulares pareados são trazidos sozinhos para `%APPDATA%\GameModeOn`, e a pasta antiga não é apagada. No celular é um app novo: instale o `GameModeOn.apk`, pareie de novo e apague o antigo.
 

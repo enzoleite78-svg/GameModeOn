@@ -27,10 +27,9 @@ namespace GameModeOn.Services
     /// • A TAG da release é sempre v4.N.0 (4.N = 3.4.N). Isso é de propósito: as versões antigas do app
     ///   (4.3 … 4.8, que ainda usavam a numeração 4.x) comparam a tag com a versão delas; com "v4.N.0" elas
     ///   enxergam a release como mais nova e conseguem avisar. Exemplo: 3.4.14 → tag v4.14.0.
-    /// • Cada release traz GameModeOn.exe, GameModeOn-Setup.exe, GameModeOn.apk e SHA256SUMS.txt.
-    /// • 3.4.46: o app se chamava GameModeHub e as releases ficavam no repositório GameModeHub-Desktop. Aquele repositório guarda uma ÚLTIMA
-    ///   release (v4.46.0), com o GameModeOn.exe copiado como GameModeHub.exe e GameModeHub-Lite.exe, só para as versões até a 3.4.45
-    ///   passarem para cá. Não apagar nem renomear aquele repositório. As releases novas saem só no repositório GameModeOn.
+    /// • 3.4.48: os arquivos do app (GameModeOn.exe, GameModeOn-Setup.exe e SHA256SUMS.txt) saem no repositório GameModeOn-Arquivos, um depósito que só
+    ///   este atualizador e o GameModeHub leem. A página do GameModeOn mostra só o GameModeHub.exe e o GameModeOn.apk.
+    /// • Até a 3.4.45 o app se chamava GameModeHub; o repositório daquela época (hoje GameModeOn-Antigo) não tem mais downloads.
     ///
     /// Versões novas baixam o arquivo da própria edição, conferem o SHA-256 e trocam o .exe sozinhas
     /// (com backup). Versões antigas só abrem a página da release.
@@ -42,7 +41,7 @@ namespace GameModeOn.Services
             public bool Ok { get; set; }
             public bool TemNova { get; set; }
             public string Versao { get; set; } = "";       // para mostrar (ex.: 3.4.14)
-            public string Url { get; set; } = "";          // página da release
+            public string Url { get; set; } = "";          // página para baixar à mão
             public string Erro { get; set; } = "";
             public string ArquivoUrl { get; set; } = "";   // download do .exe da edição atual
             public string ArquivoNome { get; set; } = "";
@@ -66,8 +65,7 @@ namespace GameModeOn.Services
                 using var doc = JsonDocument.Parse(json);
                 var raiz = doc.RootElement;
                 var tag = raiz.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
-                var url = raiz.TryGetProperty("html_url", out var h) ? h.GetString() : null;
-                url ??= $"https://github.com/{AppInfo.RepoGitHub}/releases/latest";
+                var url = AppInfo.PaginaBaixar;
                 var nova = Comparavel(tag); var atual = Comparavel(VersaoAtual);
                 var r = new Resultado { Ok = true, TemNova = nova != null && atual != null && nova > atual, Versao = Bonita(tag), Url = url };
                 if (r.TemNova && raiz.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)

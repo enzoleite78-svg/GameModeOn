@@ -45,7 +45,7 @@ namespace GameModeOn
             if (e.Args.Contains("--aplicar-atualizacao"))
             {
                 var erro = UpdateService.AplicarTroca(e.Args);
-                if (erro != null) MessageBox.Show("A atualização não foi concluída: " + erro + "\n\nO " + AppInfo.Nome + " antigo foi mantido. Baixe a versão nova pela página de releases.", "" + AppInfo.Nome + "", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (erro != null) MessageBox.Show("A atualização não foi concluída: " + erro + "\n\nO " + AppInfo.Nome + " antigo foi mantido. Baixe a versão nova pelo GameModeHub.", "" + AppInfo.Nome + "", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Shutdown();
                 return;
             }

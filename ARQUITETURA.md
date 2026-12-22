@@ -95,9 +95,8 @@ dotnet build GameModeOnMobile.csproj -c Release      (senha do keystore na vari�
 `GMH_VERSAO_TESTE`, `GMH_LIMPEZA_TESTE`, `GMH_CEMU_TESTE`, `GMH_AZAHAR_TESTE`, `GMH_LOJA_TEMAS_LOCAL`.
 
 **Versões:** app WPF = `3.4.N` (`Core/AppInfo.cs` + `<Version>` do `.csproj`). A tag da release é `v4.N.0` (de propósito: versões antigas
-comparam a tag). Assets da release com nomes exatos: `GameModeOn.exe`, `GameModeOn-Setup.exe`, `GameModeOn.apk`, `SHA256SUMS.txt` (o atualizador exige o hash). O repositório antigo
-`GameModeHub-Desktop` guarda uma última release com cópias chamadas `GameModeHub.exe` e `GameModeHub-Lite.exe`, para as versões até a 3.4.45 passarem
-para cá: não apagar nem renomear.
+comparam a tag). Os arquivos do app saem no repositório `GameModeOn-Arquivos` (depósito lido pelo botão Atualizar e pelo GameModeHub), com nomes exatos:
+`GameModeOn.exe`, `GameModeOn-Setup.exe`, `SHA256SUMS.txt`. A release deste repositório mostra só `GameModeHub.exe` e `GameModeOn.apk`, com a mesma tag.
 
 ## 7. Regras de segurança do projeto
 * Nunca fechar/trocar o app do usuário sem ele pedir; não mexer em configurações de sistema fora de botões (UAC).
