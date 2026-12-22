@@ -61,7 +61,7 @@ namespace GameModeOn
         {
             PainelNavAddons.Children.Clear();
             // NOVO 4.4: os "direcionados" ficam na tela Aparência. 3.4.45: addon com programa (era o EmuSync) não aparece mais.
-            var comAba = AddonService.Instalados.Where(a => a.AbaPropria && !EhMotorNuvem(a)).ToList();
+            var comAba = AddonService.Instalados.Where(a => RecursosService.Addons && a.AbaPropria && !EhMotorNuvem(a)).ToList();
             TxtNavAddons.Visibility = comAba.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             AplicarRecolherAddons();
             foreach (var a in comAba)
@@ -99,7 +99,7 @@ namespace GameModeOn
         private void MontarAddonsAparencia()
         {
             PainelAddonsAparencia.Children.Clear();
-            foreach (var a in AddonService.Instalados.Where(x => x.TemAba && x.NaAparencia))
+            foreach (var a in AddonService.Instalados.Where(x => RecursosService.Addons && x.TemAba && x.NaAparencia))
                 PainelAddonsAparencia.Children.Add(new AddonPageView(a, this, true));
         }
 
@@ -400,6 +400,7 @@ namespace GameModeOn
         // ================= SEGUNDA TELA E OPÇÕES DE INSTALAÇÃO (3.4.34) =================
         private void PrepararRecursos()
         {
+            _addonsVistos = RecursosService.Addons;
             RecursosService.Mudou += AplicarRecursos;
             AplicarRecursos();
         }
@@ -407,9 +408,21 @@ namespace GameModeOn
         /// <summary>Mostra na lateral só as partes ligadas em Geral → Opções de instalação.</summary>
         private void AplicarRecursos()
         {
-            NavSegundaTela.Visibility = RecursosService.SegundaTelaLigada ? Visibility.Visible : Visibility.Collapsed;
-            if ((_pagina == "segundatela" && !RecursosService.SegundaTelaLigada)) IrPara("geral");
+            static Visibility V(bool v) => v ? Visibility.Visible : Visibility.Collapsed;
+            NavSegundaTela.Visibility = V(RecursosService.SegundaTelaLigada);
+            NavHdr.Visibility = V(RecursosService.Hdr);
+            NavCelular.Visibility = V(RecursosService.Celular);
+            NavAddons.Visibility = V(RecursosService.Addons);
+            BtnModoTv.Visibility = LinhaAtalhoTv.Visibility = V(RecursosService.ModoTv);
+            if (_addonsVistos != RecursosService.Addons) { _addonsVistos = RecursosService.Addons; MontarNavAddons(); MontarAddonsAparencia(); }
+            bool sumiu = _pagina switch
+            {
+                "segundatela" => !RecursosService.SegundaTelaLigada, "hdr" => !RecursosService.Hdr, "celular" => !RecursosService.Celular,
+                "addons" => !RecursosService.Addons, _ => _pagina.StartsWith("addon:") && !RecursosService.Addons
+            };
+            if (sumiu) IrPara("geral");
         }
+        private bool _addonsVistos;
 
         private void AtualizarOpcoesInstalacao()
         {

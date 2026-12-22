@@ -76,6 +76,7 @@ namespace GameModeOn
             TaskScheduler.UnobservedTaskException += (s, a) => { Log.Error("Erro em tarefa", a.Exception); a.SetObserved(); };
 
             ConfigService.Carregar();
+            bool doHub = HubSetupService.Aplicar();   // 3.4.47: escolhas feitas no GameModeHub antes de instalar
             var c = ConfigService.Atual;
             UpdateService.LimparTemporarios();   // NOVO 3.4.14: apaga o .exe baixado numa atualização anterior
             Log.Info($"Iniciado v{AppInfo.Versao} | portátil={Paths.Portable} | admin={SystemService.EhAdmin()} | dados={Paths.DataDir}");
@@ -87,12 +88,13 @@ namespace GameModeOn
             ModeService.Inicializar();
             if (mudouDeNome) SystemService.TirarNomeAntigo();
             SystemService.SincronizarIniciarComWindows();
+            if (doHub && !c.IniciarComWindows) SystemService.DefinirIniciarComWindows(false);
             HdrJogosService.Iniciar();   // NOVO 4.8: HDR automático quando um jogo abre
             SegundaTelaService.Iniciar();   // 3.4.34: só vigia os emuladores se a Segunda Tela estiver ligada
 
             // serviços
             IniciarServidor();
-            Farol = new Beacon(); Farol.Iniciar();
+            IniciarFarol();
             Controle = new GamepadService { VibracaoAtiva = c.VibrarControle };
             _ = AtalhosControle.Lista;                 // cria os atalhos de fábrica na primeira vez
             ModoMouseService.CarregarJogos();
@@ -106,6 +108,7 @@ namespace GameModeOn
                 Controle?.Vibrar(220);
                 Dispatcher.BeginInvoke(new Action(MontarMenuBandeja));
             };
+            RecursosService.Mudou += () => Dispatcher.BeginInvoke(new Action(MontarMenuBandeja));
             ConfigService.PerfilMudou += () => Dispatcher.BeginInvoke(new Action(() => { RegistrarAtalhos(); MontarMenuBandeja(); }));
 
             Principal = new MainWindow();
@@ -175,6 +178,21 @@ namespace GameModeOn
             Servidor.Iniciar();
         }
 
+        private static void IniciarFarol()
+        {
+            if (Farol != null || !RecursosService.Celular) return;
+            Farol = new Beacon(); Farol.Iniciar();
+        }
+
+        /// <summary>3.4.47: ligou/desligou "Controle pelo celular". Desligado, o servidor só atende este PC (os atalhos da área de trabalho usam) e o PC para de se anunciar na rede.</summary>
+        public static void AplicarCelular()
+        {
+            if (Servidor == null) return;   // ainda abrindo
+            ReiniciarServidor();
+            if (RecursosService.Celular) IniciarFarol();
+            else { try { Farol?.Dispose(); } catch { } Farol = null; }
+        }
+
         public static void ReiniciarServidor()
         {
             try { Servidor?.Dispose(); } catch { }
@@ -224,6 +242,7 @@ namespace GameModeOn
 
         public static void AbrirTv()
         {
+            if (!RecursosService.ModoTv) { ToastWindow.Mostrar("O Modo TV está desligado", "Ligue em Geral → Opções de instalação.", "📺"); return; }
             if (Tv != null && Tv.IsVisible) { Tv.Activate(); return; }
             Tv = new TvWindow();
             Tv.Show();
@@ -293,7 +312,7 @@ namespace GameModeOn
                 var n = AudioService.Alternar();
                 ToastWindow.Mostrar("Áudio", n ?? "Saída não encontrada — configure em Geral → Saídas de áudio", n != null ? "🔊" : "⚠");
             }));
-            Item("📺   Modo TV (tela cheia)", AbrirTv);
+            if (RecursosService.ModoTv) Item("📺   Modo TV (tela cheia)", AbrirTv);
             Item("💡   Acender todas as telas", () => Task.Run(() => { var r = DisplayService.AcenderTodas(); ToastWindow.Mostrar(r.ok ? "Todas as telas acesas" : "Não consegui", r.msg, r.ok ? "💡" : "⚠"); }));
             menu.Items.Add(new Separator());
             Item("Abrir " + AppInfo.Nome + "", MostrarPrincipal);

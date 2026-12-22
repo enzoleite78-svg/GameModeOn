@@ -73,7 +73,7 @@ namespace GameModeOn.Server
             try
             {
                 _cts = new CancellationTokenSource();
-                _listener = new TcpListener(IPAddress.Any, ConfigService.Atual.Porta);
+                _listener = new TcpListener(RecursosService.Celular ? IPAddress.Any : IPAddress.Loopback, ConfigService.Atual.Porta);
                 _listener.Start(32);
                 Rodando = true; Erro = "";
                 _ = Task.Run(() => AceitarLoop(_cts.Token));

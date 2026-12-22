@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeOn</RootNamespace>
     <AssemblyName>GameModeOn</AssemblyName>
-    <Version>3.4.46</Version>
+    <Version>3.4.47</Version>
     <Product>GameModeOn</Product>
     <Description>GameModeOn Remaster â€” modos de jogo para PC + controle pelo celular</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>

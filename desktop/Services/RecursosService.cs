@@ -4,6 +4,7 @@
 //  3.4.45: a sincronizacao de saves saiu do GameModeOn (agora e o app GameModeSync). Retirar (uma vez) apaga so o que tinha sido BAIXADO do EmuSync
 //    (programa e cache da tela); a pasta de dados dele (C:\ProgramData\.emusync-data), os saves e as copias de seguranca ficam.
 //  Tambem faz a mudanca da 3.4.33 para a 3.4.34: quem tinha o addon "GamePad do Cemu" fica com a Segunda Tela ligada e o addon sai.
+//  3.4.47: tambem HDR, Addons, Celular, Modo TV e teclado (Recursos no config.json) e, pelo mesmo Definir, controle como mouse, atalhos e menu HOME. O GameModeHub escolhe tudo isso antes da primeira abertura (HubSetupService.cs).
 //  Tela: Views/OpcoesInstalacaoView.cs (Geral).
 // ======================================================================================================
 using System;
@@ -20,6 +21,43 @@ namespace GameModeOn.Services
     {
         public const string IdMotor = "gmh.emusync", IdAddonCemu = "gmh.cemupad";
         public static bool SegundaTelaLigada => ConfigService.Atual.SegundaTelaLigada == true;
+        static RecursosConfig R => ConfigService.Atual.Recursos;
+        public static bool Hdr => R.Hdr;
+        public static bool Addons => R.Addons;
+        public static bool Celular => R.Celular;
+        public static bool ModoTv => R.ModoTv;
+        public static bool Teclado => R.Teclado;
+
+        /// <summary>O controle só reconhece atalhos de partes ligadas (senão ele vibraria sem fazer nada).</summary>
+        public static bool AcaoLigada(string acao) => acao switch { "tv" => ModoTv, "teclado" => Teclado, "mouse.alternar" => ConfigService.Atual.ModoMouse, _ => true };
+
+        /// <summary>Chaves simples de Opções de instalação. Valem na hora.</summary>
+        public static bool Ligado(string id)
+        {
+            var c = ConfigService.Atual;
+            return id switch { "hdr" => R.Hdr, "addons" => R.Addons, "celular" => R.Celular, "tv" => R.ModoTv, "teclado" => R.Teclado, "mouse" => c.ModoMouse, "atalhos" => c.CombosControle, "home" => HomeControle.Ligado, _ => false };
+        }
+
+        public static void Definir(string id, bool ligar)
+        {
+            var c = ConfigService.Atual;
+            switch (id)
+            {
+                case "hdr": R.Hdr = ligar; HdrJogosService.DefinirAtivo(ligar); break;
+                case "addons": R.Addons = ligar; break;
+                case "celular": R.Celular = ligar; App.AplicarCelular(); break;
+                case "tv": R.ModoTv = ligar; break;
+                case "teclado": R.Teclado = ligar; break;
+                case "mouse": c.ModoMouse = ligar; break;
+                case "atalhos": c.CombosControle = ligar; break;
+                case "home": c.SegundaTela.Home = ligar ? HomeControle.Menos : ""; break;
+                default: return;
+            }
+            ConfigService.Salvar(true);
+            Log.Info($"Opções de instalação: {id} {(ligar ? "ligado" : "desligado")}");
+            Mudou?.Invoke();
+        }
+
         /// <summary>Ligou ou desligou alguma parte (a janela mostra/esconde os botões da lateral).</summary>
         public static event Action Mudou;
 

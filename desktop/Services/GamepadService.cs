@@ -146,7 +146,7 @@ namespace GameModeOn.Services
                     if (b != mascaraAtual) { mascaraAtual = b; mascaraDesde = agora; disparou = false; avisou = false; }
                     AtalhoControle atalho = null;
                     if (b != 0 && !Gravando && ConfigService.Atual.CombosControle)
-                        atalho = AtalhosControle.Lista.ToArray().FirstOrDefault(a => a.Ligado && a.Botoes == b);
+                        atalho = AtalhosControle.Lista.ToArray().FirstOrDefault(a => a.Ligado && a.Botoes == b && RecursosService.AcaoLigada(a.Acao));
                     if (atalho != null)
                     {
                         var ms = (agora - mascaraDesde).TotalMilliseconds;

@@ -42,7 +42,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - **Temas**: Escuro, OLED, Azul, Claro e pacotes de vidro transparente.
 - **Segunda Tela**: jogos de **Wii U** (Cemu) e **3DS** (Azahar) com duas telas: uma na TV e a outra no Switch, pelo Moonlight, ou em outro monitor. Quando um jogo abre, o app pausa, pergunta como você quer jogar e arruma controle e telas sozinho.
 - **Bateria e botões extras**: o menu HOME da Segunda Tela mostra a bateria do controle e programa os botões de trás e os dois pequenos de cima do **GameSir G7 Pro 8K** e do **8BitDo Ultimate 2**. Vale só enquanto um emulador está aberto (em todos, ou só naquele jogo); ao fechar, o controle volta ao que estava no programa do fabricante.
-- **Opções de instalação**: em Geral, ligue ou desligue a Segunda Tela.
+- **Opções de instalação**: em Geral, ligue só o que você usa (HDR, addons, celular, Modo TV, teclado, controle como mouse, atalhos, menu HOME e Segunda Tela).
 - **Saves e nuvem**: ficam no app separado [GameModeSync](https://github.com/enzoleite78-svg/GameModeSync) (Google Drive, 3DS, Switch, RetroArch, cartão R4, Steam Deck). O GameModeOn não mexe em saves desde a 3.4.45.
 
 ## Pastas

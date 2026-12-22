@@ -463,7 +463,7 @@ namespace GameModeOn
             bool audioOk = !string.IsNullOrEmpty(c.AudioSaidaACmd) && !string.IsNullOrEmpty(c.AudioSaidaBCmd);
             var semTela = perfil.Modos.FirstOrDefault(m => m.Tela != null && m.Tela.StartsWith("layout:") &&
                             !(ConfigService.Layouts.FirstOrDefault(l => l.Id == m.Tela.Substring(7)) is LayoutTelas l && l.TelasAtivas.Count > 0));
-            bool celularOk = c.Pareados.Count > 0;
+            bool celularOk = c.Pareados.Count > 0 || !RecursosService.Celular;
 
             if (c.GuiaInicialOculto || (audioOk && semTela == null && celularOk)) { CardGuia.Visibility = Visibility.Collapsed; return; }
             CardGuia.Visibility = Visibility.Visible;
@@ -484,7 +484,7 @@ namespace GameModeOn
             }
             Passo(audioOk, "Escolha qual aparelho é a saída de áudio A (fones) e qual é a B (TV/caixas)", "Escolher", () => IrPara("geral"));
             Passo(semTela == null, semTela != null ? $"Marque quais telas ficam acesas no modo “{semTela.Nome}”" : "Telas de cada modo escolhidas", "Escolher telas", () => { if (semTela != null) AbrirEditor(semTela, false); });
-            Passo(celularOk, "Pareie o celular para usar como controle remoto (opcional)", "Parear", () => IrPara("celular"));
+            if (RecursosService.Celular) Passo(celularOk, "Pareie o celular para usar como controle remoto (opcional)", "Parear", () => IrPara("celular"));
         }
 
         private void BtnOcultarGuia_Click(object sender, RoutedEventArgs e)

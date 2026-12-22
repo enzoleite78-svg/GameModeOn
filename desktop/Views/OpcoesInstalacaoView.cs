@@ -1,6 +1,6 @@
 // ======================================================================================================
 //  ARQUIVO: Views/OpcoesInstalacaoView.cs
-//  Bloco "OPCOES DE INSTALACAO" da tela Geral (3.4.34, so na Padrao): chave para ligar/desligar a Segunda Tela, com o espaco que ocupa. 3.4.45: no lugar das Sincronizacoes, um aviso de que elas foram para o app GameModeSync.
+//  Bloco "OPCOES DE INSTALACAO" da tela Geral (3.4.34, so na Padrao): chave para ligar/desligar a Segunda Tela, com o espaco que ocupa. 3.4.47: chaves simples para HDR, addons, celular, Modo TV, teclado, mouse, atalhos e menu HOME (as mesmas que o GameModeHub oferece antes de instalar). 3.4.45: no lugar das Sincronizacoes, um aviso de que elas foram para o app GameModeSync.
 //  Antes de desligar mostra um aviso (AvisoWindow, em PecasTela.cs) com o que esta configurado, o que para, quanto espaco volta e o que NAO e apagado. O trabalho fica em Services/RecursosService.cs.
 // ======================================================================================================
 using System;
@@ -22,6 +22,21 @@ namespace GameModeOn.Views
         readonly CheckBox _tela = Interruptor("Segunda Tela");
         readonly TextBlock _telaTam = Peca.Sub("", new Thickness(0, 4, 0, 0));
         bool _ocupado;
+        readonly List<(string id, CheckBox chave)> _simples = new();
+        readonly TextBlock _launcher = Peca.Sub("🎮  Você usa também o GameModeLauncher. O que ele já faz pode ficar desligado aqui, para os dois não responderem ao mesmo botão: Modo TV, teclado na tela, controle como mouse e menu HOME.", new Thickness(0, 0, 0, 14));
+
+
+        static readonly (string id, string nome, string detalhe)[] Simples =
+        {
+            ("hdr", "HDR nos jogos", "✨  A tela que liga o HDR sozinho quando um jogo abre e desliga quando ele fecha."),
+            ("addons", "Addons", "🛒  A loja de addons e os que você instalou. Desligar só esconde: nada é apagado."),
+            ("celular", "Controle pelo celular", "📱  O app do celular. Desligado, nenhum aparelho da rede alcança este app."),
+            ("tv", "Modo TV", "📺  A tela cheia para usar no sofá, com os modos e os jogos."),
+            ("teclado", "Teclado na tela", "⌨  Escrever com o controle."),
+            ("mouse", "Controle como mouse", "🖱  Fora dos jogos, o analógico move o cursor."),
+            ("atalhos", "Atalhos do controle", "🕹  Juntar botões para trocar de modo, áudio e volume."),
+            ("home", "Menu HOME nos emuladores", "🏠  O botão HOME pausa o jogo de Wii U e 3DS e abre um menu. Usa a Segunda Tela."),
+        };
 
         static CheckBox Interruptor(string nome) { var c = Peca.Estilo(new CheckBox { Content = nome, FontWeight = FontWeights.SemiBold }, "Interruptor"); AutomationProperties.SetName(c, nome); return c; }
 
@@ -31,6 +46,16 @@ namespace GameModeOn.Views
             SetResourceReference(StyleProperty, "Card");
             var p = new StackPanel();
             p.Children.Add(Peca.Sub("Deixe ligado só o que você usa. O que está desligado some da lateral e não gasta memória.", new Thickness(0, 0, 0, 14)));
+            p.Children.Add(_launcher);
+            foreach (var (id, nome, detalhe) in Simples)
+            {
+                var chave = Interruptor(nome); var qual = id;
+                RoutedEventHandler mudou = (s, e) => { if (RecursosService.Ligado(qual) != (chave.IsChecked == true)) { RecursosService.Definir(qual, chave.IsChecked == true); Atualizar(); } };
+                chave.Checked += mudou; chave.Unchecked += mudou;
+                _simples.Add((id, chave));
+                p.Children.Add(chave);
+                p.Children.Add(Peca.Sub(detalhe, new Thickness(0, 4, 0, 14)));
+            }
             p.Children.Add(_tela);
             p.Children.Add(Peca.Sub("📺  Jogos de Wii U e 3DS com duas telas: uma na TV e a outra no Switch (ou em outro monitor).", new Thickness(0, 6, 0, 0)));
             p.Children.Add(_telaTam);
@@ -50,6 +75,8 @@ namespace GameModeOn.Views
         public async void Atualizar()
         {
             _tela.IsChecked = RecursosService.SegundaTelaLigada;
+            foreach (var (id, chave) in _simples) chave.IsChecked = RecursosService.Ligado(id);
+            _launcher.Visibility = ConfigService.Atual.Recursos.ComLauncher ? Visibility.Visible : Visibility.Collapsed;
             var extra = await Task.Run(RecursosService.TamanhoPersonalizacao);
             _telaTam.Text = "Quase não ocupa espaço: 0,2 MB, que já fazem parte do programa" + (extra > 0 ? $", mais {RecursosService.Texto(extra)} da música e das imagens que você escolheu." : ".");
         }

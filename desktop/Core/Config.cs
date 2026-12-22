@@ -86,6 +86,8 @@ namespace GameModeOn.Core
         [System.Text.Json.Serialization.JsonPropertyName("CemuPad")] public SegundaTelaConfig SegundaTela { get; set; } = new();
         /// <summary>3.4.34, Geral → Opções de instalação (Services/RecursosService.cs). null = ainda não decidido: liga sozinho para quem tinha o addon "GamePad do Cemu".</summary>
         public bool? SegundaTelaLigada { get; set; }
+        /// <summary>3.4.47, Geral → Opções de instalação: partes do app que podem ficar desligadas (Services/RecursosService.cs).</summary>
+        public RecursosConfig Recursos { get; set; } = new();
         /// <summary>Explicações de telas que a pessoa já fechou no "Entendi".</summary>
         public List<string> ExplicacoesVistas { get; set; } = new();
         public Dictionary<string, string> TelasConhecidas { get; set; } = new();
@@ -119,6 +121,18 @@ namespace GameModeOn.Core
         /// <summary>Id do modo, tecla ("ctrl+shift+esc") ou caminho do programa, conforme a ação.</summary>
         public string Parametro { get; set; } = "";
         public bool Ligado { get; set; } = true;
+    }
+
+    /// <summary>3.4.47: o que aparece e funciona no app. Tudo ligado por padrão (é como o app sempre foi).</summary>
+    public class RecursosConfig
+    {
+        public bool Hdr { get; set; } = true;
+        public bool Addons { get; set; } = true;
+        public bool Celular { get; set; } = true;
+        public bool ModoTv { get; set; } = true;
+        public bool Teclado { get; set; } = true;
+        /// <summary>A pessoa disse no GameModeHub que também usa o GameModeLauncher (só informa a tela de Opções de instalação).</summary>
+        public bool ComLauncher { get; set; }
     }
 
     public class HdrJogosConfig
@@ -334,6 +348,7 @@ namespace GameModeOn.Core
             if (c.Perfis.Count == 0) c.Perfis["1"] = new PerfilModel { Nome = "Padrão" };
             if (string.IsNullOrEmpty(c.PerfilAtivo) || !c.Perfis.ContainsKey(c.PerfilAtivo)) c.PerfilAtivo = c.Perfis.Keys.First();
 
+            c.Recursos ??= new();
             c.Tema ??= "Dark"; c.Accent ??= "#3DDC84";
             c.TeclaRestaurar ??= ""; c.TeclaFecharJogo ??= ""; c.TeclaModoTv ??= "";
             c.WallpaperPath ??= ""; c.WallpaperFullscreenPath ??= ""; c.TemaPacote ??= ""; c.PacoteAntes ??= new(); c.AjustesVidro ??= new();
