@@ -48,7 +48,7 @@ namespace GameModeOn.Server
 
         // ações que mudam muito o PC: só por POST (um link aberto sem querer não desliga nada)
         private static readonly HashSet<string> SoPost = new(StringComparer.OrdinalIgnoreCase)
-            { "/desligar", "/reiniciar", "/suspender", "/kill", "/kill/ativo", "/timer", "/arquivo" };
+            { "/desligar", "/reiniciar", "/suspender", "/kill", "/kill/ativo", "/timer", "/arquivo", "/recado", "/soneca" };
 
         public string CodigoPareamento
         {
@@ -79,6 +79,7 @@ namespace GameModeOn.Server
                 _ = Task.Run(() => AceitarLoop(_cts.Token));
                 ModeService.ModoAtivoMudou += AoMudarModo;
                 TimerService.Mudou += AoMudarTimer;
+                BateriaService.Fraca += AoAcabarBateria;
                 Log.Info("Servidor ouvindo na porta " + ConfigService.Atual.Porta);
             }
             catch (Exception ex)
@@ -299,6 +300,15 @@ namespace GameModeOn.Server
             return c.Pareados.ToList().Any(p => FixedEq(t, p.Token));
         }
 
+        private DateTime _ultimoRecado = DateTime.MinValue;
+
+        /// <summary>Nome do celular pareado que fez o pedido ("" = os atalhos deste PC).</summary>
+        private static string QuemMandou(Req r)
+        {
+            var t = r.Headers.TryGetValue("X-GMH-Token", out var h) ? h : r.Headers.TryGetValue("Authorization", out var a) && a.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? a.Substring(7).Trim() : Str(r, "t", "token");
+            return ConfigService.Atual.Pareados.ToList().FirstOrDefault(p => FixedEq(t, p.Token))?.Nome ?? "";
+        }
+
         private static bool FixedEq(string a, string b)
         {
             if (a == null || b == null) return false;
@@ -451,6 +461,26 @@ namespace GameModeOn.Server
                         var ok = TimerService.Agendar(Str(r, "acao"), Int(r, 30, "min", "minutos"));
                         return Ok(new { ok, acao = TimerService.Acao, segundos = TimerService.SegundosRestantes });
                     }
+                // ---- 3.4.49: recado na tela e soneca ----
+                case "/recado":
+                    {
+                        if (!cfg.RecadosCelular) return new Resp(403, Json(new { ok = false, erro = "os recados estão desligados no PC (Geral → Inicialização e avisos)" }));
+                        var texto = Views.RecadoWindow.Limpar(Str(r, "texto", "text"));
+                        if (texto.Length == 0) return new Resp(400, Json(new { ok = false, erro = "recado vazio" }));
+                        lock (_lockCodigo)
+                        {
+                            if ((DateTime.UtcNow - _ultimoRecado).TotalSeconds < 3) return new Resp(429, Json(new { ok = false, erro = "espere uns segundos para mandar outro recado" }));
+                            _ultimoRecado = DateTime.UtcNow;
+                        }
+                        Views.RecadoWindow.Mostrar(texto, QuemMandou(r));
+                        Marcar("Recado na tela");
+                        return Ok(new { ok = true });
+                    }
+                case "/soneca":
+                    {
+                        var s = SegundaTelaService.AlternarSoneca(); Marcar("Soneca: " + s.msg);
+                        return Ok(new { s.ok, ativa = s.ativa, resumo = s.ok ? s.msg : null, erro = s.ok ? null : s.msg });
+                    }
                 case "/tv": PedirModoTv?.Invoke(); Marcar("Modo TV"); return Ok(new { ok = true });
                 case "/perfis": return Ok(new { ativo = cfg.PerfilAtivo, perfis = cfg.Perfis.ToList().Select(kv => new { id = kv.Key, nome = kv.Value.Nome }) });
                 case "/perfil":
@@ -546,6 +576,9 @@ namespace GameModeOn.Server
                 saidaA = c.AudioSaidaANome, saidaB = c.AudioSaidaBNome,
                 cpu = s.cpu, ram = s.ramPct,
                 janela = exe, janelaTitulo = titulo,
+                bloqueado = SystemService.Bloqueado(),
+                modoPadrao = ModeService.ModoPadrao()?.Id ?? "",
+                soneca = SegundaTelaService.EmSoneca, podeSoneca = SegundaTelaService.PodeSoneca,
                 timer = TimerService.Acao, timerSeg = TimerService.SegundosRestantes,
                 desfoque = c.DesfoqueWallpaper, escurecer = c.NivelFoscoWallpaper
             };
@@ -678,10 +711,13 @@ namespace GameModeOn.Server
 
         private void AoMudarTimer() => Transmitir(new { tipo = "timer", acao = TimerService.Acao, segundos = TimerService.SegundosRestantes });
 
+        private void AoAcabarBateria(string nome, string texto) => Transmitir(new { tipo = "bateria", nome, texto });
+
         public void Dispose()
         {
             ModeService.ModoAtivoMudou -= AoMudarModo;
             TimerService.Mudou -= AoMudarTimer;
+            BateriaService.Fraca -= AoAcabarBateria;
             try { _cts?.Cancel(); _listener?.Stop(); } catch { }
             ClienteWs[] todos; lock (_ws) todos = _ws.ToArray();
             foreach (var c in todos) { try { c.Ns.Close(); } catch { } }

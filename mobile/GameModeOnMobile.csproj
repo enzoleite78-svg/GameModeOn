@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>GameModeOnMobile</RootNamespace>
     <ApplicationId>com.gamemodeon.mobile</ApplicationId>
-    <ApplicationVersion>8</ApplicationVersion>
-    <ApplicationDisplayVersion>5.3</ApplicationDisplayVersion>
+    <ApplicationVersion>9</ApplicationVersion>
+    <ApplicationDisplayVersion>5.4</ApplicationDisplayVersion>
     <ApplicationTitle>GameModeOn</ApplicationTitle>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <!-- um .apk que roda em qualquer celular (ARM e ARM64) -->

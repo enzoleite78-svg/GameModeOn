@@ -41,6 +41,8 @@ namespace GameModeOn.Services
             new("midia.proxima", "Música: próxima"),
             new("midia.anterior", "Música: anterior"),
             new("tv", "Abrir o Modo TV"),
+            new("soneca", "Soneca: congelar / continuar o jogo (Cemu e Azahar)"),
+            new("timer.cancelar", "Cancelar o timer de desligar"),
             new("app.abrir", "Abrir o " + AppInfo.Nome + ""),
             new("alttab", "Trocar de janela (Alt+Tab)"),
             new("desktop", "Mostrar a área de trabalho (Win+D)"),
@@ -53,8 +55,8 @@ namespace GameModeOn.Services
         private static ushort M(params Botao[] b) => b.Aggregate((ushort)0, (m, x) => (ushort)(m | (ushort)x));
 
         /// <summary>Atalhos de fábrica (os que o app sempre teve, mais teclado virtual e modo mouse).</summary>
-        public static List<AtalhoControle> DeFabrica() => new()
-        {
+        public static List<AtalhoControle> DeFabrica() =>
+        [
             new() { Botoes = M(Botao.LB, Botao.RB, Botao.Start), SegurarMs = 2000, Acao = "modo.padrao" },
             new() { Botoes = M(Botao.LB, Botao.RB, Botao.Back), SegurarMs = 1500, Acao = "restaurar" },
             new() { Botoes = M(Botao.LB, Botao.RB, Botao.Esq), SegurarMs = 1500, Acao = "fechar.jogo" },
@@ -64,6 +66,14 @@ namespace GameModeOn.Services
             new() { Botoes = M(Botao.Back, Botao.X), SegurarMs = 0, Acao = "teclado" },
             new() { Botoes = M(Botao.Back, Botao.Start), SegurarMs = 1000, Acao = "mouse.alternar" },
             new() { Botoes = M(Botao.Guia), SegurarMs = 3500, Acao = "tv" },
+            .. Novos349()
+        ];
+
+        /// <summary>3.4.49. Só respondem quando há o que fazer (RecursosService.AcaoLigada): sem timer ou sem jogo de emulador, os botões ficam livres.</summary>
+        private static List<AtalhoControle> Novos349() => new()
+        {
+            new() { Botoes = M(Botao.LB, Botao.RB, Botao.B), SegurarMs = 1000, Acao = "timer.cancelar" },
+            new() { Botoes = M(Botao.LB, Botao.RB, Botao.Y), SegurarMs = 1000, Acao = "soneca" },
         };
 
         /// <summary>A lista do usuário (cria com os de fábrica na primeira vez, respeitando a opção antiga do botão Guia).</summary>
@@ -77,6 +87,14 @@ namespace GameModeOn.Services
                     c.AtalhosControle = DeFabrica();
                     var guia = c.AtalhosControle.First(a => a.Acao == "tv");
                     guia.Ligado = c.AbrirModoTvAoGuia;
+                    c.AtalhosVersao = 1;
+                    ConfigService.Salvar();
+                }
+                else if (c.AtalhosVersao < 1)
+                {
+                    // quem já tinha a lista ganha os novos, sem passar por cima de um atalho com os mesmos botões
+                    c.AtalhosVersao = 1;
+                    c.AtalhosControle = c.AtalhosControle.Concat(Novos349().Where(n => c.AtalhosControle.All(a => a.Botoes != n.Botoes && a.Acao != n.Acao))).ToList();
                     ConfigService.Salvar();
                 }
                 return c.AtalhosControle;
@@ -195,9 +213,7 @@ namespace GameModeOn.Services
                 {
                     case "modo.padrao":
                         {
-                            var p = ConfigService.Perfil;
-                            var id = p.Modos.Any(m => m.Id == p.ModoIdAtalhoPadrao) ? p.ModoIdAtalhoPadrao : p.Modos.FirstOrDefault()?.Id;
-                            if (id != null) ModeService.Ativar(id);
+                            if (ModeService.ModoPadrao() is { } padrao) ModeService.Ativar(padrao.Id);
                             break;
                         }
                     case "modo":
@@ -230,6 +246,14 @@ namespace GameModeOn.Services
                     case "midia.proxima": InputService.TeclaEspecial("next"); break;
                     case "midia.anterior": InputService.TeclaEspecial("prev"); break;
                     case "tv": NaTela(App.AbrirTv); break;
+                    case "timer.cancelar": controle?.Vibrar(160); TimerService.Cancelar(); break;
+                    case "soneca":
+                        {
+                            controle?.Vibrar(120);
+                            var s = SegundaTelaService.AlternarSoneca();
+                            if (!s.ok) ToastWindow.Mostrar("Soneca", s.msg, "💤");
+                            break;
+                        }
                     case "app.abrir": NaTela(App.MostrarPrincipal); break;
                     case "alttab": InputService.AltTab(); break;
                     case "desktop": InputService.TeclaEspecial("desktop"); break;

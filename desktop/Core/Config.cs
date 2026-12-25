@@ -53,6 +53,14 @@ namespace GameModeOn.Core
         public List<string> MouseNunca { get; set; } = new();     // programas em que o controle nunca vira mouse
         public bool VibrarControle { get; set; } = true;          // NOVO 4.1
         public bool MostrarAvisos { get; set; } = true;           // NOVO 4.1: avisos na tela ao trocar de modo
+        // 3.4.49
+        public bool AvisarBateria { get; set; } = true;           // bateria do controle acabando (BateriaService)
+        public bool ConvidarControle { get; set; } = true;        // ligou o controle: convida para o modo padrao; desligou: pergunta se quer voltar (ConviteService)
+        public bool AberturaConsole { get; set; } = true;         // animacao ao ativar um modo (Views/AberturaWindow.cs)
+        public bool SomAbertura { get; set; } = true;
+        public bool RecadosCelular { get; set; } = true;          // recado do celular em letras grandes (Views/RecadoWindow.cs)
+        /// <summary>Até que versão os atalhos de fábrica novos já foram somados à lista da pessoa.</summary>
+        public int AtalhosVersao { get; set; }
         public bool VerificarAtualizacoes { get; set; } = true;   // NOVO 4.1
         public DateTime UltimaVerificacaoUpdate { get; set; } = DateTime.MinValue;
         public bool GuiaInicialOculto { get; set; } = false;
@@ -228,6 +236,8 @@ namespace GameModeOn.Core
         /// <summary>manter | internal | external | extend | clone | layout:&lt;id&gt;</summary>
         public string Tela { get; set; } = "manter";
         public string UsarSaida { get; set; } = "Nenhum";          // Nenhum | A | B
+        /// <summary>3.4.49: volume ao entrar no modo (0 a 100). -1 = não mexe.</summary>
+        public int Volume { get; set; } = -1;
         public bool Hdr { get; set; } = false;
         public string Launcher { get; set; } = "Steam Big Picture";
         public string LauncherCaminho { get; set; } = "";         // opcional: exe escolhido

@@ -205,6 +205,19 @@ namespace GameModeOn.Services
             catch (Exception ex) { Log.Warn("Modo mouse: " + ex.Message); Resultado(false, "erro ao ver a janela"); }
         }
 
+        /// <summary>3.4.49: nome do programa na frente e se ele ocupa a tela toda (a área de trabalho não conta).</summary>
+        public static (string nome, bool telaCheia, bool feitoParaControle) NaFrente()
+        {
+            var h = Native.GetForegroundWindow();
+            if (h == IntPtr.Zero) return ("", false, false);
+            Native.GetWindowThreadProcessId(h, out uint pid);
+            var nome = "";
+            try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); nome = p.ProcessName.ToLowerInvariant(); } catch { }
+            var classe = new StringBuilder(128); GetClassName(h, classe, classe.Capacity);
+            bool mesa = classe.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd";
+            return (nome, !mesa && TelaCheia(h), FeitosParaControle.Contains(nome) || nome == "gamemodelauncher");
+        }
+
         private static bool TelaCheia(IntPtr h)
         {
             // janela maximizada com barra de título (navegador, pasta) não é "tela cheia", mesmo com a barra de tarefas escondida

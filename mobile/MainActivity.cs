@@ -216,6 +216,7 @@ public class MainActivity : AppCompatActivity
         {
             "modo" => "PC: " + (e.TryGetProperty("nome", out var n) ? n.GetString() : "modo trocado"),
             "timer" => e.TryGetProperty("acao", out var a) && a.GetString() != "" ? $"PC: {a.GetString()} agendado" : "PC: timer cancelado",
+            "bateria" => "🔋 Bateria do controle baixa: " + (e.TryGetProperty("nome", out var bn) ? bn.GetString() : "controle") + (e.TryGetProperty("texto", out var bt) ? " (" + bt.GetString() + ")" : ""),
             _ => null
         };
         if (msg == null) return;
@@ -281,6 +282,7 @@ public class MainActivity : AppCompatActivity
             switch (host)
             {
                 case "ligar": Acoes.LigarPc(this); break;
+                case "jogar": Acoes.LigarEJogar(this); break;
                 case "trackpad": MostrarAba(1); break;
                 case "teclado": MostrarAba(2); break;
                 case "jogos": MostrarAba(3); break;

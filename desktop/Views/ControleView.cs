@@ -32,6 +32,7 @@ namespace GameModeOn.Views
         {
             _dono = dono;
             MontarEstilo();
+            MontarAvisos();
             MontarMouse();
             MontarAtalhos();
             _timer.Tick += (s, e) => AtualizarEstado();
@@ -117,6 +118,20 @@ namespace GameModeOn.Views
             if (AtalhosControle.Cor(botao) is { } cor) texto.Foreground = new System.Windows.Media.SolidColorBrush(ThemeService.CorDe(cor, System.Windows.Media.Colors.Gray));
             chip.Child = texto;
             return chip;
+        }
+
+        // ================= 3.4.49: CONVITE E BATERIA =================
+        private void MontarAvisos()
+        {
+            Children.Add(Rotulo("AO LIGAR E USAR O CONTROLE"));
+            var p = new StackPanel();
+            p.Children.Add(Chave("Convidar para o modo padrão quando eu ligar o controle", C.ConvidarControle, v => C.ConvidarControle = v));
+            p.Children.Add(Sub(AtalhosControle.Rotular("Aparece um aviso na área de trabalho: segure {Start} para entrar. Se o controle ficar 5 minutos desligado com um modo ativo e nenhum jogo aberto, o app pergunta se você quer voltar ao desktop. Ele nunca volta sozinho."), new Thickness(0, 6, 0, 0)));
+            var b = Chave("Avisar quando a bateria do controle estiver acabando", C.AvisarBateria, v => C.AvisarBateria = v);
+            b.Margin = new Thickness(0, 14, 0, 0);
+            p.Children.Add(b);
+            p.Children.Add(Sub("Aparece na tela e também no celular, se o app dele estiver aberto. O 8BitDo Ultimate de 1ª geração não informa a bateria.", new Thickness(0, 6, 0, 0)));
+            Children.Add(Cartao(p));
         }
 
         // ================= MODO MOUSE =================

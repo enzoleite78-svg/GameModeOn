@@ -175,6 +175,34 @@ namespace GameModeOn.Services
             catch (Exception ex) { Log.Error("Volume", ex); }
         }
 
+        // ----- 3.4.49: volume de UMA saída, pelo id (volume de cada modo) -----
+        /// <summary>A saída em uso agora: id, volume e mudo. null = nenhuma.</summary>
+        public static (string id, int volume, bool mudo)? LerSaidaAtual()
+        {
+            try
+            {
+                using var en = new MMDeviceEnumerator();
+                using var d = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                return (d.ID, (int)Math.Round(d.AudioEndpointVolume.MasterVolumeLevelScalar * 100), d.AudioEndpointVolume.Mute);
+            }
+            catch { return null; }
+        }
+
+        /// <summary>false = a saída não está ligada agora.</summary>
+        public static bool DefinirVolumeDe(string id, int pct, bool mudo)
+        {
+            try
+            {
+                using var en = new MMDeviceEnumerator();
+                using var d = en.GetDevice(id);
+                if (d.State != DeviceState.Active) return false;
+                d.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(pct, 0, 100) / 100f;
+                d.AudioEndpointVolume.Mute = mudo;
+                return true;
+            }
+            catch (Exception ex) { Log.Warn("Volume da saída: " + ex.Message); return false; }
+        }
+
         public static bool LerMudo()
         {
             try

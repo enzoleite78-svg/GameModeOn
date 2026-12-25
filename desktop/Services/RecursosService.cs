@@ -29,7 +29,7 @@ namespace GameModeOn.Services
         public static bool Teclado => R.Teclado;
 
         /// <summary>O controle só reconhece atalhos de partes ligadas (senão ele vibraria sem fazer nada).</summary>
-        public static bool AcaoLigada(string acao) => acao switch { "tv" => ModoTv, "teclado" => Teclado, "mouse.alternar" => ConfigService.Atual.ModoMouse, _ => true };
+        public static bool AcaoLigada(string acao) => acao switch { "tv" => ModoTv, "teclado" => Teclado, "mouse.alternar" => ConfigService.Atual.ModoMouse, "timer.cancelar" => TimerService.Acao != "", "soneca" => SegundaTelaService.PodeSoneca, _ => true };
 
         /// <summary>Chaves simples de Opções de instalação. Valem na hora.</summary>
         public static bool Ligado(string id)

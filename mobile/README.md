@@ -1,4 +1,4 @@
-# GameModeOn Mobile 5.3
+# GameModeOn Mobile 5.4
 
 Controle remoto do PC pelo celular Android. Funciona com o GameModeOn no PC.
 

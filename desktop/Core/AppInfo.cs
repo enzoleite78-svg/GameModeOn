@@ -10,7 +10,7 @@ namespace GameModeOn.Core
     // 3.4.46: o app se chamava "GameModeHub". Esse nome vai ser de outro projeto: não usar aqui. A passagem dos dados está em Core/MigracaoNome.cs.
     public static class AppInfo
     {
-        public const string Versao = "3.4.48";
+        public const string Versao = "3.4.49";
         public const string Edicao = "Modo Jogo";
         public const string Nome = "GameModeOn";
         /// <summary>3.4.48: depósito com os .exe de cada versão (lido pelo botão Atualizar e pelo GameModeHub). O código continua no repositório GameModeOn.</summary>

@@ -23,7 +23,7 @@ public class InicioAba : Aba
     private GridLayout _gradeModos;
     private TextView _txtAgora, _txtFoco, _txtSaida, _txtVol, _txtMidiaTitulo, _txtMidiaSub, _txtTimer;
     private SeekBar _volume;
-    private MaterialButton _btnMudo, _btnPlay, _btnTimer;
+    private MaterialButton _btnMudo, _btnPlay, _btnTimer, _btnSoneca;
     private ImageView _capa;
     private View _cardMidia;
     private Google.Android.Material.Chip.ChipGroup _cenas;
@@ -44,6 +44,9 @@ public class InicioAba : Aba
         _txtAgora = U.Texto(C, "Desktop normal", 20, true);
         _txtFoco = U.Sub(C, "");
         agora.AddView(_txtAgora); agora.AddView(_txtFoco);
+        var jogar = U.Botao(C, "Ligar e jogar", U.Estilo.Cheio, Resource.Drawable.ic_jogos, () => Acoes.LigarEJogar(A));   // 5.4
+        jogar.LayoutParameters = U.LP(top: U.Dp(C, 12));
+        agora.AddView(jogar);
         _gradeModos = U.Grade(C, 2);
         _gradeModos.LayoutParameters = U.LP(top: U.Dp(C, 12));
         agora.AddView(_gradeModos);
@@ -56,6 +59,14 @@ public class InicioAba : Aba
         tv.Click += (s, e) => A.Executar(() => Pc?.Post("/tv"), "Modo TV aberto no PC", tv);
         linhaAgora.AddView(tv, U.LP(0, -2, 1, left: U.Dp(C, 6)));
         agora.AddView(linhaAgora);
+        // 5.4: recado na tela e soneca (a soneca só aparece com um jogo do Cemu/Azahar aberto)
+        var linhaExtra = U.H(C);
+        linhaExtra.LayoutParameters = U.LP(top: U.Dp(C, 6));
+        linhaExtra.AddView(U.Botao(C, "Recado na tela", U.Estilo.Contorno, 0, MandarRecado), U.LP(0, -2, 1));
+        _btnSoneca = U.Botao(C, "Soneca", U.Estilo.Contorno, Resource.Drawable.ic_pause, () => A.Executar(() => Pc?.Post("/soneca"), "Feito"));
+        _btnSoneca.Visibility = ViewStates.Gone;
+        linhaExtra.AddView(_btnSoneca, U.LP(0, -2, 1, left: U.Dp(C, 12)));
+        agora.AddView(linhaExtra);
         corpo.AddView(U.Cartao(C, agora));
 
         // ---- ÁUDIO ----
@@ -233,6 +244,10 @@ public class InicioAba : Aba
         var slot = Str(s, "slotAudio", "A");
         _txtSaida.Text = $"Saída {slot}: " + (slot == "B" ? Str(s, "saidaB") : Str(s, "saidaA"));
 
+        bool dormindo = Bool(s, "soneca");
+        _btnSoneca.Visibility = dormindo || Bool(s, "podeSoneca") ? ViewStates.Visible : ViewStates.Gone;
+        _btnSoneca.Text = dormindo ? "Continuar o jogo" : "Soneca";
+
         _timerSeg = Int(s, "timerSeg");
         var acao = Str(s, "timer");
         _txtTimer.Visibility = acao.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
@@ -314,6 +329,25 @@ public class InicioAba : Aba
     }
 
     // ================= DIÁLOGOS =================
+    private static readonly string[] RecadosProntos = { "A comida está pronta!", "Vem aqui um instante?", "Abaixa o som, por favor", "Hora de dormir", "Já estou chegando", "Última partida!" };
+
+    /// <summary>5.4: aparece em letras grandes na tela do PC, sem tirar o jogo da frente.</summary>
+    private void MandarRecado()
+    {
+        void Mandar(string t) => A.Executar(() => Pc?.Post("/recado", new() { ["texto"] = t }), "Recado na tela ✅");
+        new MaterialAlertDialogBuilder(C).SetTitle("Recado na tela do PC")
+            .SetItems(RecadosProntos.Append("✏  Escrever…").ToArray(), (s, e) =>
+            {
+                if (e.Which < RecadosProntos.Length) { Mandar(RecadosProntos[e.Which]); return; }
+                var caixa = new EditText(C) { Hint = "Até 140 letras" };
+                caixa.SetFilters(new Android.Text.IInputFilter[] { new Android.Text.InputFilterLengthFilter(140) });
+                var margem = U.V(C, 20); margem.AddView(caixa);
+                new MaterialAlertDialogBuilder(C).SetTitle("Escrever recado").SetView(margem)
+                    .SetPositiveButton("Mandar", (s2, e2) => { var t = caixa.Text?.Trim() ?? ""; if (t.Length > 0) Mandar(t); })
+                    .SetNegativeButton("Cancelar", (s2, e2) => { }).Show();
+            }).Show();
+    }
+
     private async void EscolherSaida()
     {
         if (Pc == null) return;

@@ -34,7 +34,11 @@ namespace GameModeOn.Services
         public bool AbriuBigPicture { get; set; }
         /// <summary>NOVO 3.4.16: interface de tela cheia aberta pelo modo (Playnite, Big Box…), fechada ao restaurar.</summary>
         public string FecharLauncher { get; set; } = "";
+        /// <summary>3.4.49: volume de cada saída (id) antes de o modo mexer.</summary>
+        public Dictionary<string, VolumeAntes> Volumes { get; set; } = new();
     }
+
+    public class VolumeAntes { public int Volume { get; set; } public bool Mudo { get; set; } }
 
     /// <summary>Orquestra o que acontece ao ativar um modo e ao restaurar.</summary>
     public static class ModeService
@@ -50,6 +54,9 @@ namespace GameModeOn.Services
         public static event Action<string, string> Aviso;            // título, mensagem (vira toast)
         /// <summary>NOVO 4.1: texto do que está acontecendo ("Ativando…"), ou null quando termina. A janela mostra um indicador.</summary>
         public static event Action<string> Trabalhando;
+        /// <summary>3.4.49: as telas vão começar a mudar (os programas já fecharam) e o modo terminou (deu certo?). A abertura de console usa.</summary>
+        public static event Action<ModoModel> Cobrir;
+        public static event Action<bool> Descobrir;
 
         private static string SnapshotFile => Path.Combine(Paths.DataDir, "snapshot.json");
 
@@ -62,6 +69,13 @@ namespace GameModeOn.Services
             // NOVO 3.4.11: se o app reabriu no meio de um modo com Otimizador, volta a vigiar os jogos
             var ativo = ConfigService.Perfil.Modos.FirstOrDefault(m => m.Id == ModoAtivoId);
             if (OtimizadorService.PedeDesempenho(ativo)) OtimizadorService.Iniciar();
+        }
+
+        /// <summary>O modo padrão do perfil (o escolhido em Controle e atalhos, senão o primeiro da lista). null = não há modos.</summary>
+        public static ModoModel ModoPadrao()
+        {
+            var p = ConfigService.Perfil;
+            return p.Modos.FirstOrDefault(m => m.Id == p.ModoIdAtalhoPadrao) ?? p.Modos.FirstOrDefault();
         }
 
         /// <summary>NOVO 4.7: id do modo usado pelo atalho "Voltar ao Modo Jogo".</summary>
@@ -117,7 +131,7 @@ namespace GameModeOn.Services
 
         public static ResultadoModo Ativar(string id)
         {
-            var r = new ResultadoModo();
+            var r = new ResultadoModo(); bool cobriu = false;
             var m = ConfigService.Perfil.Modos.FirstOrDefault(x => x.Id == id);
             if (m == null) { r.Ok = false; r.Passos.Add("Modo não encontrado"); return r; }
             if (!_trava.Wait(0)) { r.Ok = false; r.Passos.Add("Já estou trocando de modo, aguarde"); return r; }
@@ -150,6 +164,9 @@ namespace GameModeOn.Services
                     r.Passos.Add("Notificações silenciadas");
                 }
 
+                // 3.4.49: só cobre a tela DEPOIS de fechar os programas: eles podem perguntar "deseja salvar?"
+                if (m.Tela != "manter" || m.Launcher != "Nenhum") { cobriu = true; Cobrir?.Invoke(m); }
+
                 // 3) telas
                 var t = DisplayService.AplicarModo(m.Tela);
                 if (m.Tela != "manter") r.Passos.Add(t.msg);
@@ -170,7 +187,9 @@ namespace GameModeOn.Services
                     var nome = AudioService.AplicarSlot(m.UsarSaida);
                     r.Passos.Add(nome != null ? "Áudio: " + nome : "Áudio: saída " + m.UsarSaida + " não encontrada");
                     if (nome == null) r.Ok = false;
+                    else if (m.Volume >= 0) AplicarVolume(m, r);
                 }
+                else if (m.Volume >= 0) AplicarVolume(m, r);
 
                 // 6) energia (guarda o plano de antes para voltar exatamente a ele)
                 // NOVO 3.4.11: o Otimizador escolhe o plano se o modo não escolheu um
@@ -219,7 +238,15 @@ namespace GameModeOn.Services
                 Log.Error("Ativar modo", ex);
                 r.Ok = false; r.Passos.Add("Erro: " + ex.Message); return r;
             }
-            finally { _trava.Release(); Trabalhando?.Invoke(null); }
+            finally { _trava.Release(); Trabalhando?.Invoke(null); if (cobriu) Descobrir?.Invoke(r.Ok); }
+        }
+
+        /// <summary>3.4.49: volume do modo, na saída que está valendo. Guarda o de antes uma vez só por saída (trocar de modo em seguida não perde o original).</summary>
+        private static void AplicarVolume(ModoModel m, ResultadoModo r)
+        {
+            if (AudioService.LerSaidaAtual() is not { } s) return;
+            if (!_estado.Volumes.ContainsKey(s.id)) { _estado.Volumes[s.id] = new VolumeAntes { Volume = s.volume, Mudo = s.mudo }; SalvarEstado(); }
+            if (AudioService.DefinirVolumeDe(s.id, m.Volume, false)) r.Passos.Add($"Volume: {Math.Clamp(m.Volume, 0, 100)}%");
         }
 
         /// <summary>Volta ao desktop normal e desfaz o que o modo mudou.</summary>
@@ -235,6 +262,9 @@ namespace GameModeOn.Services
                 var modoAntes = ConfigService.Perfil.Modos.FirstOrDefault(x => x.Id == ModoAtivoId);
 
                 OtimizadorService.Parar();   // NOVO 3.4.11: devolve a prioridade normal aos jogos
+
+                // 0) 3.4.49: volumes de antes. Primeiro de tudo: o som da TV some do Windows quando ela apaga
+                foreach (var kv in _estado.Volumes) AudioService.DefinirVolumeDe(kv.Key, kv.Value.Volume, kv.Value.Mudo);
 
                 // 1) telas (configurável em Geral → "Ao restaurar")
                 var t = TelasAoRestaurar(c.RestaurarTelas);
@@ -333,7 +363,7 @@ namespace GameModeOn.Services
                 // formato da 4.0: só a lista de apps
                 if (txt.StartsWith("[")) return new EstadoModo { Apps = JsonSerializer.Deserialize<List<string>>(txt) ?? new() };
                 var e = JsonSerializer.Deserialize<EstadoModo>(txt) ?? new EstadoModo();
-                e.Apps ??= new(); e.ModoAtivoId ??= ""; e.PlanoAnterior ??= "";
+                e.Apps ??= new(); e.ModoAtivoId ??= ""; e.PlanoAnterior ??= ""; e.Volumes ??= new();
                 return e;
             }
             catch { return new EstadoModo(); }

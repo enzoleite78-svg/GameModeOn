@@ -17,7 +17,7 @@ namespace GameModeOn.Views
         private readonly DispatcherTimer _timer = new DispatcherTimer();
         private bool _fechando;
 
-        public ToastWindow(string titulo, string detalhe, string icone)
+        public ToastWindow(string titulo, string detalhe, string icone, int duracaoMs = 0)
         {
             InitializeComponent();
             Titulo.Text = titulo ?? "";
@@ -41,7 +41,7 @@ namespace GameModeOn.Views
                 Deslize.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new DoubleAnimation(12, 0, dur) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
                 // tempo na tela cresce com o tamanho do texto (2,8 s a 6 s)
                 int chars = (titulo?.Length ?? 0) + (detalhe?.Length ?? 0);
-                _timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(2800 + chars * 35, 2800, 6000));
+                _timer.Interval = TimeSpan.FromMilliseconds(duracaoMs > 0 ? duracaoMs : Math.Clamp(2800 + chars * 35, 2800, 6000));
                 _timer.Tick += (a, b) => FecharSuave();
                 _timer.Start();
             };
@@ -62,7 +62,7 @@ namespace GameModeOn.Views
 
         private static ToastWindow _atual;
 
-        public static void Mostrar(string titulo, string detalhe = null, string icone = null)
+        public static void Mostrar(string titulo, string detalhe = null, string icone = null, int duracaoMs = 0)
         {
             var app = Application.Current;
             if (app == null) return;
@@ -71,7 +71,7 @@ namespace GameModeOn.Views
                 try
                 {
                     if (_atual != null) { var velho = _atual; _atual = null; velho._fechando = true; velho._timer.Stop(); try { velho.Close(); } catch { } }
-                    _atual = new ToastWindow(titulo, detalhe, icone);
+                    _atual = new ToastWindow(titulo, detalhe, icone, duracaoMs);
                     _atual.Closed += (s, e) => { if (ReferenceEquals(_atual, s)) _atual = null; };
                     _atual.Show();
                 }

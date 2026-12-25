@@ -194,6 +194,12 @@
                         <RadioButton x:Name="EdAudioB" Style="{StaticResource Segmento}" GroupName="eda" Content="Saída B"/>
                     </WrapPanel>
                     <TextBlock x:Name="TxtAudioEditor" Style="{StaticResource Sub}" Margin="2,2,0,0"/>
+                    <!-- 3.4.49: volume de cada modo -->
+                    <CheckBox x:Name="EdVolumeLigado" Style="{StaticResource Interruptor}" Margin="2,10,0,0" Content="Ajustar o volume ao entrar (ao restaurar, volta o de antes)"/>
+                    <StackPanel x:Name="LinhaVolumeModo" Orientation="Horizontal" Margin="2,8,0,0" Visibility="Collapsed">
+                        <Slider x:Name="EdVolume" Width="300" Minimum="0" Maximum="100" Value="40" IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" AutomationProperties.Name="Volume do modo"/>
+                        <TextBlock x:Name="TxtVolumeModo" Text="40%" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    </StackPanel>
 
                     <TextBlock Text="AO ATIVAR, ABRIR" Style="{StaticResource Rotulo}"/>
                     <StackPanel Orientation="Horizontal">
@@ -520,6 +526,11 @@
                             <CheckBox x:Name="ChkWindows" Style="{StaticResource Interruptor}" Content="Iniciar com o Windows" Click="ChkWindows_Click"/>
                             <CheckBox x:Name="ChkMinimizado" Style="{StaticResource Interruptor}" Content="Ao iniciar com o Windows, ficar escondido na bandeja" Margin="0,12,0,0" Click="ChkMinimizado_Click"/>
                             <CheckBox x:Name="ChkAvisos" Style="{StaticResource Interruptor}" Content="Mostrar aviso na tela ao trocar de modo (não rouba o foco do jogo)" Margin="0,12,0,0" Click="ChkAvisos_Click"/>
+                            <!-- 3.4.49 -->
+                            <CheckBox x:Name="ChkRecados" Style="{StaticResource Interruptor}" Content="Mostrar na tela os recados mandados pelo celular" Margin="0,12,0,0" Click="ChkNovos349_Click"/>
+                            <CheckBox x:Name="ChkAbertura" Style="{StaticResource Interruptor}" Content="Abertura de console ao ativar um modo (animação que esconde a troca de telas)" Margin="0,12,0,0" Click="ChkNovos349_Click"/>
+                            <CheckBox x:Name="ChkSomAbertura" Style="{StaticResource Interruptor}" Content="Tocar o som da abertura e dos recados" Margin="0,12,0,0" Click="ChkNovos349_Click"/>
+                            <Button Style="{StaticResource BtnSecundario}" Content="▶  Ver a abertura" HorizontalAlignment="Left" Margin="0,12,0,0" Click="BtnVerAbertura_Click"/>
                         </StackPanel>
                     </Border>
 

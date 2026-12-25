@@ -3,6 +3,7 @@
 //  Temporizador de energia (desligar/suspender/reiniciar em N minutos), com cancelamento e aviso.
 // ======================================================================================================
 using System;
+using System.Linq;
 using System.Threading;
 using GameModeOn.Core;
 using GameModeOn.Views;
@@ -27,7 +28,7 @@ namespace GameModeOn.Services
             Acao = acao;
             _quando = DateTime.Now.AddMinutes(minutos);
             _timer = new Timer(_ => Executar(), null, TimeSpan.FromMinutes(minutos), Timeout.InfiniteTimeSpan);
-            if (minutos > 1) _aviso = new Timer(_ => ToastWindow.Mostrar(Texto(Acao) + " em 1 minuto", "Cancele pelo celular se quiser continuar.", "⏰"), null, TimeSpan.FromMinutes(minutos - 1), Timeout.InfiniteTimeSpan);
+            if (minutos > 1) _aviso = new Timer(_ => ToastWindow.Mostrar(Texto(Acao) + " em 1 minuto", ComoCancelar(), "⏰"), null, TimeSpan.FromMinutes(minutos - 1), Timeout.InfiniteTimeSpan);
             Log.Info($"Timer: {acao} em {minutos} min");
             ToastWindow.Mostrar(Texto(acao) + $" em {minutos} min", "Agendado pelo celular.", "⏰");
             Mudou?.Invoke();
@@ -40,6 +41,13 @@ namespace GameModeOn.Services
             if (avisar && !string.IsNullOrEmpty(Acao)) { ToastWindow.Mostrar("Timer cancelado", null, "⏰"); Log.Info("Timer cancelado"); }
             Acao = "";
             Mudou?.Invoke();
+        }
+
+        /// <summary>3.4.49: dá para cancelar também pelo controle.</summary>
+        private static string ComoCancelar()
+        {
+            var a = ConfigService.Atual.CombosControle ? AtalhosControle.Lista.FirstOrDefault(x => x.Ligado && x.Acao == "timer.cancelar") : null;
+            return "Para continuar, cancele pelo celular" + (a == null ? "." : " ou aperte " + AtalhosControle.Texto(a.Botoes) + " no controle (" + AtalhosControle.TempoTexto(a.SegurarMs) + ").");
         }
 
         private static void Executar()

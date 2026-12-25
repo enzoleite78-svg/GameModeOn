@@ -222,6 +222,7 @@ public static class Atalhos
             var lista = new List<ShortcutInfo>
             {
                 A("ligar", "Ligar PC", Resource.Drawable.ic_raio, "gamemodeon://ligar"),
+                A("jogar", "Ligar e jogar", Resource.Drawable.ic_jogos, "gamemodeon://jogar"),
                 A("trackpad", "Trackpad", Resource.Drawable.ic_mouse, "gamemodeon://trackpad"),
                 A("restaurar", "Restaurar desktop", Resource.Drawable.ic_restaurar, "gamemodeon://restaurar"),
             };

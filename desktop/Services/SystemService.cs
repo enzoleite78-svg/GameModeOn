@@ -19,6 +19,22 @@ namespace GameModeOn.Services
     /// <summary>Firewall, iniciar com o Windows, atalhos na área de trabalho, notificações, modo administrador opcional.</summary>
     public static class SystemService
     {
+        // ---------- 3.4.49: o Windows está na tela de bloqueio? ----------
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern bool WTSQuerySessionInformationW(IntPtr servidor, int sessao, int classe, out IntPtr dados, out int tamanho);
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
+
+        public static bool Bloqueado()
+        {
+            IntPtr p = IntPtr.Zero;
+            try
+            {
+                if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, 25, out p, out int n) || n < 20) return false;   // 25 = WTSSessionInfoEx
+                return System.Runtime.InteropServices.Marshal.ReadInt32(p, 16) == 0;   // SessionFlags: 0 = bloqueado, 1 = desbloqueado
+            }
+            catch { return false; }
+            finally { if (p != IntPtr.Zero) WTSFreeMemory(p); }
+        }
+
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string PushKey = @"Software\Microsoft\Windows\CurrentVersion\PushNotifications";
         private const string RegraLegada = MigracaoNome.NomeAntigo;

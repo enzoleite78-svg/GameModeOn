@@ -56,6 +56,7 @@ namespace GameModeOn.Services
         {
             new("Steam Big Picture", () => AcharSteam(), "steam://open/bigpicture"),
             new("Steam", () => AcharSteam(), "steam://open/main"),
+            new("GameModeLauncher", () => AcharGameModeLauncher(), FecharAoRestaurar: "GameModeLauncher"),   // 3.4.49
             new("Playnite Tela Cheia", () => AcharPlaynite(), FecharAoRestaurar: "Playnite.FullscreenApp"),
             new("Playnite (janela)", () => Primeiro(Path.Combine(Local, "Playnite", "Playnite.DesktopApp.exe"), Path.Combine(PF, "Playnite", "Playnite.DesktopApp.exe"))),
             new("Xbox", () => Protocolo("xbox"), "xbox:"),
@@ -86,6 +87,25 @@ namespace GameModeOn.Services
                 using var k = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
                 var p = k?.GetValue("SteamPath") as string;
                 if (!string.IsNullOrEmpty(p)) { var exe = Path.Combine(p, "steam.exe"); if (File.Exists(exe)) return Path.GetFullPath(exe); }
+            }
+            catch { }
+            return null;
+        }
+
+        /// <summary>Pasta do instalador dele; se a pessoa escolheu outra, o Windows sabe qual é pela lista de programas instalados.</summary>
+        private static string AcharGameModeLauncher()
+        {
+            var padrao = Primeiro(Path.Combine(Local, "Programs", "launcher", "GameModeLauncher.exe"));
+            if (padrao != null) return padrao;
+            try
+            {
+                using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall");
+                foreach (var n in k?.GetSubKeyNames() ?? Array.Empty<string>())
+                {
+                    using var s = k.OpenSubKey(n);
+                    var icone = (s?.GetValue("DisplayIcon") as string ?? "").Split(',')[0].Trim('"');
+                    if (Path.GetFileName(icone).Equals("GameModeLauncher.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(icone)) return icone;
+                }
             }
             catch { }
             return null;

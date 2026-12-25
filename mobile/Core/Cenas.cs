@@ -72,6 +72,7 @@ public static class Voz
         var pc = a.Pc;
         var t = SemAcento(falado);
         a.Avisar("🎙 “" + falado + "”");
+        if (t.StartsWith("ligar e jogar") || t.StartsWith("vamos jogar")) { Acoes.LigarEJogar(a); return; }
         if (t.Contains("ligar") && (t.Contains("pc") || t.Contains("computador"))) { Acoes.LigarPc(a); return; }
         if (pc == null || pc.Estado != Conexao.Online) { a.Avisar("PC offline"); return; }
 
@@ -89,6 +90,8 @@ public static class Voz
         if (t.StartsWith("proxima") || t.Contains("pular")) { a.Executar(() => pc.Get("/midia/acao?a=next"), "Próxima"); return; }
         if (t.StartsWith("anterior") || t.Contains("voltar musica")) { a.Executar(() => pc.Get("/midia/acao?a=prev"), "Anterior"); return; }
         if (t.StartsWith("restaurar") || t.Contains("desktop normal")) { a.Executar(() => pc.Post("/restaurar"), "Desktop restaurado"); return; }
+        if (t.StartsWith("recado ")) { var rec = falado.Substring(falado.IndexOf(' ') + 1); a.Executar(() => pc.Post("/recado", new() { ["texto"] = rec }), "Recado na tela"); return; }
+        if (t.Contains("soneca")) { a.Executar(() => pc.Post("/soneca"), "Soneca"); return; }
         if (t.StartsWith("digitar ") || t.StartsWith("escrever ")) { var txt = falado.Substring(falado.IndexOf(' ') + 1); a.Executar(() => pc.Get("/teclado?texto=" + Uri.EscapeDataString(txt)), "Digitado"); return; }
         if (t.StartsWith("desligar") || t.StartsWith("suspender") || t.StartsWith("reiniciar"))
         {

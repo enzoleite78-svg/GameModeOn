@@ -99,10 +99,14 @@ namespace GameModeOn
             _ = AtalhosControle.Lista;                 // cria os atalhos de fábrica na primeira vez
             ModoMouseService.CarregarJogos();
             Controle.Atalho += a => Task.Run(() => AtalhosControle.Executar(a));   // NOVO 3.4.19: atalhos configuráveis
+            ConviteService.Iniciar(Controle);          // 3.4.49: antes de Iniciar, para saber o que já estava ligado
             Controle.Iniciar();
+            BateriaService.Iniciar();                  // 3.4.49
             Atalhos = new HotkeyService(); Atalhos.Iniciar();
 
             ModeService.Aviso += (t, m) => { if (ConfigService.Atual.MostrarAvisos) ToastWindow.Mostrar(t, m); };
+            ModeService.Cobrir += m => { if (ConfigService.Atual.AberturaConsole) Abertura.Mostrar(m.Nome, m.Cor); };   // 3.4.49
+            ModeService.Descobrir += Abertura.Terminar;
             ModeService.ModoAtivoMudou += _ =>
             {
                 Controle?.Vibrar(220);

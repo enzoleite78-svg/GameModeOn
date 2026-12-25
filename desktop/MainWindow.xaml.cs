@@ -90,6 +90,9 @@ namespace GameModeOn
             EdEnergia.ItemsSource = new[] { "Não mexer", "Alto desempenho", "Equilibrado" };
             EdOtimizador.ItemsSource = OtimizadorService.Niveis.Select(n => n.rotulo).ToList();
             EdAtalho.TextChanged += (s, e) => ValidarAtalhoEditor();
+            EdVolumeLigado.Checked += (s, e) => LinhaVolumeModo.Visibility = Visibility.Visible;   // 3.4.49
+            EdVolumeLigado.Unchecked += (s, e) => LinhaVolumeModo.Visibility = Visibility.Collapsed;
+            EdVolume.ValueChanged += (s, e) => TxtVolumeModo.Text = (int)EdVolume.Value + "%";
 
             ModeService.ModoAtivoMudou += _ => Dispatcher.BeginInvoke(new Action(() => { if (_pagina == "inicio") AtualizarInicio(); }));
             ModeService.Trabalhando += t => Dispatcher.BeginInvoke(new Action(() => MostrarTrabalhando(t)));
@@ -385,7 +388,7 @@ namespace GameModeOn
                         ? "Acesas: " + string.Join(" + ", l.NomesAtivos) : "⚠ Telas ainda não escolhidas",
                 _ => m.Tela
             };
-            string aud = (m.UsarSaida == "A" ? " · Áudio A" : m.UsarSaida == "B" ? " · Áudio B" : "")
+            string aud = (m.UsarSaida == "A" ? " · Áudio A" : m.UsarSaida == "B" ? " · Áudio B" : "") + (m.Volume >= 0 ? $" · Volume {m.Volume}%" : "")
                 + (string.IsNullOrEmpty(m.Otimizador) ? "" : " · " + OtimizadorService.Rotulo(m.Otimizador).Substring(OtimizadorService.Rotulo(m.Otimizador).LastIndexOf(' ') + 1));
             return tela + aud + (m.Launcher != "Nenhum" ? " · " + LauncherService.Descricao(m) : "");
         }
@@ -517,6 +520,7 @@ namespace GameModeOn
             var c = ConfigService.Atual;
             EdAudioNenhum.IsChecked = m.UsarSaida != "A" && m.UsarSaida != "B";
             EdAudioA.IsChecked = m.UsarSaida == "A"; EdAudioB.IsChecked = m.UsarSaida == "B";
+            EdVolumeLigado.IsChecked = m.Volume >= 0; EdVolume.Value = m.Volume >= 0 ? m.Volume : 40;
             EdAudioA.Content = "Saída A · " + Curto(c.AudioSaidaANome);
             EdAudioB.Content = "Saída B · " + Curto(c.AudioSaidaBNome);
             TxtAudioEditor.Text = string.IsNullOrEmpty(c.AudioSaidaACmd) || string.IsNullOrEmpty(c.AudioSaidaBCmd)
@@ -693,6 +697,7 @@ namespace GameModeOn
 
             m.Nome = EdNome.Text.Trim();
             m.UsarSaida = EdAudioA.IsChecked == true ? "A" : EdAudioB.IsChecked == true ? "B" : "Nenhum";
+            m.Volume = EdVolumeLigado.IsChecked == true ? (int)EdVolume.Value : -1;
             m.Launcher = launcher;
             m.LauncherCaminho = launcher == "Outro..." ? _caminhoLauncher : "";
             m.Hdr = EdHdr.IsChecked == true; m.FecharGentil = EdGentil.IsChecked == true;
@@ -1365,6 +1370,7 @@ namespace GameModeOn
             ChkWindows.IsChecked = c.IniciarComWindows; ChkMinimizado.IsChecked = c.IniciarMinimizado;
             ChkMinimizado.IsEnabled = c.IniciarComWindows;
             ChkAvisos.IsChecked = c.MostrarAvisos;
+            ChkRecados.IsChecked = c.RecadosCelular; ChkAbertura.IsChecked = c.AberturaConsole; ChkSomAbertura.IsChecked = c.SomAbertura;
             ChkNotificacoes.IsChecked = c.SilenciarNotificacoes;
 
             var telas = new List<Opcao> { new Opcao("escolher", "Escolher quais telas acender"), new Opcao("auto", "Automático (telas do “Jogar no Monitor” ou todas)"), new Opcao("todas", "Acender todas as telas"), new Opcao("manter", "Não mexer nas telas") };
@@ -1562,6 +1568,14 @@ namespace GameModeOn
         }
 
         private void ChkMinimizado_Click(object sender, RoutedEventArgs e) { ConfigService.Atual.IniciarMinimizado = ChkMinimizado.IsChecked == true; ConfigService.Salvar(true); }
+        private void ChkNovos349_Click(object sender, RoutedEventArgs e)
+        {
+            var c = ConfigService.Atual;
+            c.RecadosCelular = ChkRecados.IsChecked == true; c.AberturaConsole = ChkAbertura.IsChecked == true; c.SomAbertura = ChkSomAbertura.IsChecked == true;
+           
+            ConfigService.Salvar(true);
+        }
+        private void BtnVerAbertura_Click(object sender, RoutedEventArgs e) => Abertura.Previa();
         private void ChkAvisos_Click(object sender, RoutedEventArgs e) { ConfigService.Atual.MostrarAvisos = ChkAvisos.IsChecked == true; ConfigService.Salvar(true); }
 
         private void BtnExportar_Click(object sender, RoutedEventArgs e)

@@ -93,7 +93,7 @@ public class AjustesAba : Aba
             if (!v) Notificacao.Remover(A); else Notificacao.AoMidia(A, null, "", false, true);
         }));
         _txtFavorito = U.Sub(C, "");
-        var fav = U.Botao(C, "Modo favorito (bloco rápido e widget)", U.Estilo.Tonal, Resource.Drawable.ic_tv, EscolherFavorito);
+        var fav = U.Botao(C, "Modo favorito (Ligar e jogar, bloco rápido e widget)", U.Estilo.Tonal, Resource.Drawable.ic_tv, EscolherFavorito);
         fav.LayoutParameters = U.LP(top: U.Dp(C, 8));
         ct.AddView(fav);
         ct.AddView(_txtFavorito);
@@ -109,7 +109,7 @@ public class AjustesAba : Aba
             "• Segure o ícone do app para atalhos (Ligar PC, Trackpad, Restaurar…).\n" +
             "• Tags NFC / Rotinas / Tasker / chegar em casa: use os links abaixo (toque para copiar)."));
         var links = U.Grupo(C);
-        foreach (var (rot, url) in new[] { ("Ligar PC", "gamemodeon://ligar"), ("Modo favorito", "gamemodeon://favorito"), ("Restaurar", "gamemodeon://restaurar"), ("Modo TV", "gamemodeon://tv"), ("Trackpad", "gamemodeon://trackpad") })
+        foreach (var (rot, url) in new[] { ("Ligar PC", "gamemodeon://ligar"), ("Ligar e jogar", "gamemodeon://jogar"), ("Modo favorito", "gamemodeon://favorito"), ("Restaurar", "gamemodeon://restaurar"), ("Modo TV", "gamemodeon://tv"), ("Trackpad", "gamemodeon://trackpad") })
             links.AddView(U.Chip(C, rot, () =>
             {
                 ((ClipboardManager)C.GetSystemService(Context.ClipboardService)).PrimaryClip = ClipData.NewPlainText("link", url);

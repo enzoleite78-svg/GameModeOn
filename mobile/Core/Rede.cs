@@ -98,9 +98,9 @@ public static class Wol
     }
 
     /// <summary>Espera o PC responder depois do Wake-on-LAN (até 90 s).</summary>
-    public static async Task<bool> EsperarLigar(PcInfo pc, CancellationToken ct)
+    public static async Task<bool> EsperarLigar(PcInfo pc, CancellationToken ct, int segundos = 90)
     {
-        var fim = DateTime.UtcNow.AddSeconds(90);
+        var fim = DateTime.UtcNow.AddSeconds(segundos);
         while (DateTime.UtcNow < fim && !ct.IsCancellationRequested)
         {
             if (await PcClient.Ping(pc.Ip, pc.Porta, 1500)) return true;

@@ -7,6 +7,7 @@
 //  Os emuladores so leem controles e telas quando abrem; por isso, quando algo precisa mudar, o jogo (que acabou de abrir) e fechado e aberto de novo com o mesmo comando.
 //  Depois de reabrir, SegurarNaFrente mantem o jogo em tela cheia na TV por uns segundos: lancadores (Boxshelf, Playnite...) acham que o jogo fechou e voltam para a frente.
 //  MENU HOME (3.4.37): HomeControle.cs le os controles durante o jogo; MenuHome pausa e mostra Continuar / Fechar o jogo.
+//  SONECA (3.4.49): AlternarSoneca congela o jogo do Cemu/Azahar, deixa so ele mudo e escurece as telas (Views/SonecaWindow.cs). Usa a mesma pausa e o mesmo estado.json: se o app cair, o jogo e solto ao abrir de novo.
 //  TUDO e desfeito quando o emulador fecha. O que falta desfazer fica em <dados>\gamepad-cemu\estado.json: se o app cair, desfaz ao abrir de novo.
 //  Teste sem tocar nos emuladores de verdade: GMH_CEMU_TESTE=<pasta> e GMH_AZAHAR_TESTE=<pasta> (so olham o .exe dentro dessas pastas). Renomeie o .exe para teste-cemu.exe ou teste-azahar.exe: assim o app de verdade, se estiver aberto, nao pausa o emulador de teste.
 // ======================================================================================================
@@ -201,10 +202,11 @@ namespace GameModeOn.Services
             {
                 try { Olhar(); } catch (Exception ex) { if (_parar) break; Log.Error("Segunda Tela", ex); Soltar(); }
                 if (!_testando) try { ControlesExtras.Acompanhar(JogoAtual()); } catch (Exception ex) { Log.Warn("Controles: " + ex.Message); }
+                if (_pedidoSoneca) { _pedidoSoneca = false; try { Soneca(); } catch (Exception ex) { if (_parar) break; Log.Error("Soneca", ex); Soltar(); } }
                 if (!Vigiar && Estado.Vazio) { ControlesExtras.Acompanhar(""); break; }
                 // emulador aberto esperando um jogo: olha rápido (o jogo pausa logo no começo); sem emulador: devagar
                 var jogando = HomeControle.Ligado && RecursosService.SegundaTelaLigada ? Emuladores.FirstOrDefault(e => e.Aberto && e.Ativo && e.Tratado != "") : null;
-                if (jogando == null) Thread.Sleep(Emuladores.Any(e => e.Aberto && e.Tratado == "") ? 300 : 900);
+                if (jogando == null) _acordar.WaitOne(Emuladores.Any(e => e.Aberto && e.Tratado == "") ? 300 : 900);
                 else if (HomeControle.Esperar(900) && !_parar && !_testando)
                     try { MenuHome(jogando); } catch (Exception ex) { if (_parar) break; Log.Error("Segunda Tela: menu HOME", ex); Soltar(); }
             }
@@ -802,6 +804,64 @@ namespace GameModeOn.Services
                 Frente(fechar ? _quemAbriu : jogo.Janela);
                 Soltar();
                 HomeControle.Reiniciar();
+            }
+        }
+
+        // ---------- soneca (3.4.49) ----------
+        static readonly AutoResetEvent _acordar = new(false), _fimSoneca = new(false);
+        static volatile bool _pedidoSoneca, _soneca;
+        public static bool EmSoneca => _soneca;
+        /// <summary>Há um jogo aberto no Cemu ou no Azahar (ou já dormindo).</summary>
+        public static bool PodeSoneca => _soneca || _vigia != null && Emuladores.Any(e => e.Aberto && e.Tratado.Contains('|'));
+
+        /// <summary>Põe o jogo para dormir ou acorda. Pode ser chamado de qualquer lugar: quem pausa é a vigia.</summary>
+        public static (bool ok, bool ativa, string msg) AlternarSoneca()
+        {
+            if (_soneca) { _fimSoneca.Set(); return (true, false, "Continuando o jogo"); }
+            if (_pedidoSoneca) { _pedidoSoneca = false; return (true, false, "Soneca cancelada"); }
+            if (_vigia == null) return (false, false, "A soneca usa a Segunda Tela. Ligue em Geral → Opções de instalação.");
+            if (!PodeSoneca) return (false, false, "Nenhum jogo aberto no Cemu ou no Azahar.");
+            if (_janela != null || _testando || Estado.PidPausado != 0) return (false, false, "Termine a escolha que está na tela primeiro.");
+            _pedidoSoneca = true; _acordar.Set();
+            return (true, true, "Jogo em soneca");
+        }
+
+        static void Soneca()
+        {
+            var emu = Emuladores.FirstOrDefault(e => e.Aberto && e.Tratado.Contains('|'));
+            if (emu == null || !int.TryParse(emu.Tratado.Split('|')[0], out int pid) || emu.Jogo(pid) is not { } jogo) return;
+            Interlocked.Increment(ref _guarda);
+            if (Estado.Vazio) Estado.Emulador = emu.Id;
+            Log.Info("Soneca: " + jogo.Nome);
+            SonecaWindow tela = null; bool saiu = false;
+            _fimSoneca.Reset(); _soneca = true;
+            try
+            {
+                // a tela abre ANTES de pausar, como no menu HOME: com o jogo pausado o Windows demora para passar o foco
+                NaTela(() => { tela = new SonecaWindow(jogo.Nome, () => _fimSoneca.Set()); tela.Abrir(); });
+                Thread.Sleep(120);
+                MutarJogo(pid);
+                PausarJogo(pid);
+                if (Estado.PidPausado == 0) { if (!_parar) ToastWindow.Mostrar("Não consegui congelar o jogo", $"O {emu.Nome} está aberto como administrador?", "⚠"); return; }
+                using var p = Process.GetProcessById(pid);
+                bool livre = false;
+                for (int i = 0; !_parar && !_fimSoneca.WaitOne(60); i++)
+                {
+                    if (i % 8 == 0 && p.HasExited) { saiu = true; break; }
+                    int apertado = 0; bool a = false;
+                    for (int c = 0; c < 4; c++) if (GamepadService.Tudo(c, out int b, out _, out _)) { apertado |= b; a |= b == (int)Botao.A; }
+                    if (!livre) livre = apertado == 0; else if (a) break;   // só vale depois de soltar os botões do atalho
+                }
+                if (!saiu && !_parar) HomeControle.EsperarSoltar();
+            }
+            finally
+            {
+                SomDeVolta(); SoltarJogo(); Guardar();
+                if (!saiu) Frente(jogo.Janela);
+                _soneca = false;
+                if (tela != null) Application.Current?.Dispatcher.BeginInvoke(new Action(tela.Encerrar));
+                HomeControle.Reiniciar();
+                Log.Info("Soneca: fim");
             }
         }
 
