@@ -209,84 +209,188 @@ namespace GameModeOn.Services
             catch (Exception ex) { Log.Error("DisplaySwitch falhou", ex); return (false, ex.Message); }
         }
 
-        /// <summary>Deixa acesas só as telas do layout; apaga as demais. Valida antes e desfaz se falhar.</summary>
-        public static (bool ok, string msg) AplicarLayout(LayoutTelas layout)
+        // ---------- 3.4.50: reconhecer a tela mesmo quando ela muda de código ----------
+        /// <summary>
+        /// Separa o caminho da tela em fabricante+modelo ("SAM7557") e conector ("UID4352").
+        /// TVs mudam o modelo sozinhas (ex.: ao ligar o Modo Jogo ou o HDR): SAM7557 vira SAM755C na mesma entrada.
+        /// </summary>
+        private static (string fabricante, string conector) Partes(string path)
+        {
+            var p = (path ?? "").Split('#');
+            if (p.Length < 3) return ("", "");
+            int u = p[2].LastIndexOf("UID", StringComparison.OrdinalIgnoreCase);
+            return (p[1].Length >= 3 ? p[1].Substring(0, 3).ToUpperInvariant() : "", u >= 0 ? p[2].Substring(u).ToUpperInvariant() : "");
+        }
+
+        private static bool MesmaEntrada(string a, string b)
+        {
+            var x = Partes(a); var y = Partes(b);
+            return x.fabricante != "" && x.conector != "" && x == y;
+        }
+
+        /// <summary>
+        /// Acha, entre as telas conectadas, a que corresponde a cada caminho guardado (null = não está conectada).
+        /// Ordem: caminho igual; mesmo fabricante no mesmo conector; mesmo fabricante e nome em outro conector (só se não houver dúvida).
+        /// </summary>
+        public static TelaInfo[] Reconhecer(IList<string> paths, IList<string> nomes, List<TelaInfo> telas)
+        {
+            var res = new TelaInfo[paths.Count];
+            for (int i = 0; i < paths.Count; i++)
+                res[i] = telas.FirstOrDefault(t => !res.Contains(t) && string.Equals(t.Path, paths[i], StringComparison.OrdinalIgnoreCase));
+            for (int i = 0; i < paths.Count; i++)
+                res[i] ??= telas.FirstOrDefault(t => !res.Contains(t) && MesmaEntrada(t.Path, paths[i]));
+            for (int i = 0; i < paths.Count; i++)
+            {
+                var nome = nomes != null && i < nomes.Count ? nomes[i] : "";
+                if (res[i] != null || string.IsNullOrEmpty(nome)) continue;
+                // entrada repetida (a mesma tela guardada com os dois códigos): não é outra tela
+                if (res.Any(r => r != null && MesmaEntrada(r.Path, paths[i]))) continue;
+                var iguais = telas.Where(t => t.Nome == nome && Partes(t.Path).fabricante == Partes(paths[i]).fabricante).ToList();
+                if (iguais.Count == 1 && !res.Contains(iguais[0])) res[i] = iguais[0];
+            }
+            return res;
+        }
+
+        /// <summary>Caminho atual de uma tela guardada; o próprio caminho se ela não está conectada.</summary>
+        public static string CaminhoAtual(string path, List<TelaInfo> telas = null) =>
+            string.IsNullOrEmpty(path) ? "" : Reconhecer(new[] { path }, null, telas ?? Listar())[0]?.Path ?? path;
+
+        /// <summary>As telas guardadas são exatamente as que estão acesas agora?</summary>
+        public static bool SaoAsAcesas(IList<string> paths)
+        {
+            var ativas = Listar().Where(t => t.Ativa).ToList();
+            return paths.Count == ativas.Count && Reconhecer(paths, null, ativas).All(t => t != null);
+        }
+
+        /// <summary>Troca, num layout guardado, os códigos velhos pelos atuais (para as telas de ajuste mostrarem a escolha certa).</summary>
+        public static void AtualizarCodigos(LayoutTelas lay, List<TelaInfo> telas)
+        {
+            if (lay == null || telas.Count == 0) return;
+            var achadas = Reconhecer(lay.TelasAtivas, lay.NomesAtivos, telas);
+            var paths = new List<string>(); var nomes = new List<string>();
+            for (int i = 0; i < achadas.Length; i++)
+            {
+                var velho = lay.TelasAtivas[i];
+                if (achadas[i] == null && achadas.Any(a => a != null && MesmaEntrada(a.Path, velho))) continue;   // repetida
+                paths.Add(achadas[i]?.Path ?? velho);
+                nomes.Add(achadas[i]?.Nome ?? (i < lay.NomesAtivos.Count ? lay.NomesAtivos[i] : "Tela"));
+                if (string.Equals(lay.PrincipalPath, velho, StringComparison.OrdinalIgnoreCase)) lay.PrincipalPath = paths[^1];
+            }
+            lay.TelasAtivas = paths; lay.NomesAtivos = nomes;
+        }
+
+        private static List<TelaInfo> Desejadas(LayoutTelas lay) =>
+            Reconhecer(lay.TelasAtivas, lay.NomesAtivos, Listar()).Where(t => t != null).ToList();
+
+        /// <summary>Monta 1 caminho por tela, sem repetir a "fonte" (saída da placa). null = não deu; a tela vem em 'faltou'.</summary>
+        private static PATH_INFO[] MontarCaminhos(List<TelaInfo> desejadas, out string faltou)
+        {
+            faltou = "";
+            if (!Consulta(QDC_ALL_PATHS, out var all, out _)) { faltou = "todas"; return null; }
+            var escolhidos = new List<PATH_INFO>();
+            var fontesUsadas = new HashSet<(long, uint)>();
+            foreach (var t in desejadas)
+            {
+                bool achou = false;
+                foreach (var c in all.Where(p => p.targetInfo.targetAvailable != 0 && p.targetInfo.id == t.TargetId &&
+                             p.targetInfo.adapterId.Low == (uint)t.AdapterLow && p.targetInfo.adapterId.High == t.AdapterHigh)
+                         .OrderByDescending(p => (p.flags & PATH_ACTIVE) != 0))
+                {
+                    if (!fontesUsadas.Add((((long)c.sourceInfo.adapterId.High << 32) | c.sourceInfo.adapterId.Low, c.sourceInfo.id))) continue;
+                    var p = c;
+                    p.flags |= PATH_ACTIVE;
+                    p.sourceInfo.modeInfoIdx = IDX_INVALID;
+                    p.targetInfo.modeInfoIdx = IDX_INVALID;
+                    escolhidos.Add(p); achou = true; break;
+                }
+                if (!achou) { faltou = t.Nome; return null; }
+            }
+            return escolhidos.ToArray();
+        }
+
+        // As duas formas de pedir a troca, na ordem em que são tentadas.
+        // CORREÇÃO 3.4.50: "salvar" (SAVE_TO_DB) só existe junto com USE_SUPPLIED. Pedir junto com a topologia dava
+        // sempre erro 87, e a troca por telas escolhidas era desfeita.
+        private static readonly (string nome, uint flags)[] Formas =
+        {
+            ("lembrada pelo Windows", SDC_TOPOLOGY_SUPPLIED | SDC_ALLOW_PATH_ORDER),   // mantém posição, resolução e Hz de antes
+            ("nova", SDC_USE_SUPPLIED | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DB)             // combinação que o Windows ainda não conhece
+        };
+
+        /// <summary>Pergunta ao Windows se aceitaria o layout, sem mudar nada. Um código por forma (0 = aceita).</summary>
+        public static (List<string> telas, int[] codigos) ValidarLayout(LayoutTelas layout)
         {
             lock (_lock)
             {
-                if (layout == null || layout.TelasAtivas.Count == 0) return (false, "Layout sem telas.");
+                var d = Desejadas(layout);
+                var arr = d.Count == 0 ? null : MontarCaminhos(d, out _);
+                return (d.Select(t => t.Nome).ToList(), arr == null ? Array.Empty<int>()
+                    : Formas.Select(f => SetDisplayConfig((uint)arr.Length, arr, 0, null, SDC_VALIDATE | f.flags)).ToArray());
+            }
+        }
 
-                var telas = Listar();
-                var desejadas = telas.Where(t => layout.TelasAtivas.Contains(t.Path, StringComparer.OrdinalIgnoreCase)).ToList();
+        /// <summary>Deixa acesas só as telas do layout; apaga as demais. Valida antes e desfaz se falhar.</summary>
+        public static (bool ok, string msg) AplicarLayout(LayoutTelas layout)
+        {
+            var r = AplicarLayoutInterno(layout);
+            if (r.ok) Log.Info($"Telas ({layout?.Nome}): {r.msg}"); else Log.Warn($"Telas ({layout?.Nome}): {r.msg}");
+            return r;
+        }
+
+        private static (bool ok, string msg) AplicarLayoutInterno(LayoutTelas layout)
+        {
+            if (layout == null || layout.TelasAtivas.Count == 0) return (false, "Layout sem telas.");
+
+            // a TV pode estar acordando: espera até 3 s ela aparecer (fora da trava, para não segurar a janela do app)
+            for (int i = 0; i < 6; i++)
+            {
+                var achadas = Reconhecer(layout.TelasAtivas, layout.NomesAtivos, Listar());
+                if (achadas.All(t => t != null)) break;
+                System.Threading.Thread.Sleep(500);
+            }
+
+            lock (_lock)
+            {
+                var desejadas = Desejadas(layout);
                 if (desejadas.Count == 0)
-                    return (false, "Nenhuma das telas deste layout está conectada agora (TV desligada ou cabo solto?). Nada foi alterado.");
-
+                    return (false, "Nenhuma das telas deste modo está conectada agora (TV desligada ou cabo solto?). Nada foi alterado.");
+                var acesasAntes = Listar().Where(t => t.Ativa).Select(t => t.Path).ToList();
                 if (!Consulta(QDC_ONLY_ACTIVE, out var backupPaths, out var backupModes))
                     return (false, "Não consegui ler a configuração atual das telas.");
-                if (!Consulta(QDC_ALL_PATHS, out var all, out _))
-                    return (false, "Não consegui listar as telas.");
 
-                // monta 1 caminho por tela desejada, sem repetir a "fonte" (saída da placa)
-                var escolhidos = new List<PATH_INFO>();
-                var fontesUsadas = new HashSet<(long, uint)>();
-                foreach (var t in desejadas)
+                int codigo = 0; bool mexeu = false;
+                foreach (var forma in Formas)
                 {
-                    var candidatos = all.Where(p => p.targetInfo.targetAvailable != 0 && p.targetInfo.id == t.TargetId &&
-                            p.targetInfo.adapterId.Low == (uint)t.AdapterLow && p.targetInfo.adapterId.High == t.AdapterHigh)
-                        .OrderByDescending(p => (p.flags & PATH_ACTIVE) != 0).ToList();
-                    bool achou = false;
-                    foreach (var c in candidatos)
+                    // refeito a cada tentativa: a troca anterior pode ter mudado os códigos das telas
+                    desejadas = Desejadas(layout);
+                    if (desejadas.Count == 0) break;
+                    var arr = MontarCaminhos(desejadas, out var faltou);
+                    if (arr == null) return (false, $"Não achei uma saída livre para '{faltou}'.");
+
+                    int v = SetDisplayConfig((uint)arr.Length, arr, 0, null, SDC_VALIDATE | forma.flags);
+                    if (v != 0) { codigo = v; continue; }
+                    int r = SetDisplayConfig((uint)arr.Length, arr, 0, null, SDC_APPLY | forma.flags);
+                    if (r != 0) { codigo = r; Log.Warn($"Troca de telas, forma {forma.nome}: código {r}"); continue; }
+                    mexeu = true;
+
+                    // confere: TVs demoram a "acordar" e podem voltar com outro código, por isso reconhece de novo a cada vez
+                    for (int tentativa = 0; tentativa < 10; tentativa++)
                     {
-                        var chave = (((long)c.sourceInfo.adapterId.High << 32) | c.sourceInfo.adapterId.Low, c.sourceInfo.id);
-                        if (fontesUsadas.Contains(chave)) continue;
-                        var p = c;
-                        p.flags |= PATH_ACTIVE;
-                        p.sourceInfo.modeInfoIdx = IDX_INVALID;
-                        p.targetInfo.modeInfoIdx = IDX_INVALID;
-                        escolhidos.Add(p); fontesUsadas.Add(chave); achou = true; break;
+                        System.Threading.Thread.Sleep(500);
+                        desejadas = Desejadas(layout);
+                        if (desejadas.Count > 0 && desejadas.All(d => d.Ativa) && Listar().Count(t => t.Ativa) == desejadas.Count)
+                        {
+                            var msg = "Telas: " + string.Join(" + ", desejadas.Select(d => d.Nome));
+                            int fora = layout.TelasAtivas.Count - desejadas.Count;
+                            return (true, fora > 0 ? msg + $" ({fora} não encontrada{(fora > 1 ? "s" : "")}: desligada?)" : msg);
+                        }
                     }
-                    if (!achou) return (false, $"Não achei uma saída livre para '{t.Nome}'.");
+                    Log.Warn($"Troca de telas, forma {forma.nome}: o Windows aceitou, mas ficaram acesas {string.Join(" + ", Listar().Where(t => t.Ativa).Select(t => t.Nome))}");
                 }
 
-                var arr = escolhidos.ToArray();
-
-                // 1) valida sem mexer em nada
-                int v = SetDisplayConfig((uint)arr.Length, arr, 0, null, SDC_VALIDATE | SDC_TOPOLOGY_SUPPLIED | SDC_ALLOW_PATH_ORDER);
-                uint modoFlags = SDC_TOPOLOGY_SUPPLIED | SDC_ALLOW_PATH_ORDER;
-                if (v != 0)
-                {
-                    // alguns drivers só aceitam via "use supplied" com mudanças permitidas
-                    v = SetDisplayConfig((uint)arr.Length, arr, 0, null, SDC_VALIDATE | SDC_USE_SUPPLIED | SDC_ALLOW_CHANGES);
-                    modoFlags = SDC_USE_SUPPLIED | SDC_ALLOW_CHANGES;
-                    if (v != 0) { Log.Warn("Layout inválido para o driver, código " + v); return (false, "O Windows recusou esse layout de telas (código " + v + "). Nada foi alterado."); }
-                }
-
-                // 2) aplica
-                int r = SetDisplayConfig((uint)arr.Length, arr, 0, null, SDC_APPLY | SDC_SAVE_TO_DB | modoFlags);
-                if (r != 0)
-                {
-                    Log.Error("SetDisplayConfig falhou: " + r);
-                    Reverter(backupPaths, backupModes);
-                    return (false, "Falhou ao trocar as telas (código " + r + "). Voltei como estava.");
-                }
-
-                // 3) confere se o resultado é o esperado
-                // CORREÇÃO 4.1: TVs demoram a "acordar"; antes conferia uma vez só após 600 ms e às vezes
-                // desfazia uma troca que tinha dado certo. Agora confere até 4 vezes (~2,6 s no máximo).
-                HashSet<string> depois = null; bool bate = false;
-                for (int tentativa = 0; tentativa < 4 && !bate; tentativa++)
-                {
-                    System.Threading.Thread.Sleep(tentativa == 0 ? 500 : 700);
-                    depois = Listar().Where(t => t.Ativa).Select(t => t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    bate = desejadas.All(d => depois.Contains(d.Path)) && depois.Count == desejadas.Count;
-                }
-                Log.Info($"Layout '{layout.Nome}' aplicado. Acesas agora: {depois.Count} (esperado {desejadas.Count})");
-                if (!bate)
-                {
-                    Reverter(backupPaths, backupModes);
-                    return (false, "O resultado não bateu com o esperado. Voltei as telas como estavam.");
-                }
-                return (true, "Telas: " + string.Join(" + ", desejadas.Select(d => d.Nome)));
+                if (mexeu && !SaoAsAcesas(acesasAntes)) Reverter(backupPaths, backupModes);
+                return (false, codigo != 0 && !mexeu ? $"O Windows recusou essa troca de telas (código {codigo}). Nada foi alterado."
+                    : "A tela pedida não acendeu. Voltei as telas como estavam.");
             }
         }
 

@@ -547,6 +547,7 @@ namespace GameModeOn
         {
             PainelTelas.Children.Clear();
             _telas = DisplayService.Listar();
+            DisplayService.AtualizarCodigos(_layoutEditando, _telas);   // 3.4.50: a TV pode ter mudado de código
             var marcadas = _layoutEditando?.TelasAtivas ?? new List<string>();
             foreach (var t in _telas)
             {
@@ -1405,6 +1406,7 @@ namespace GameModeOn
             PainelTelasRestaurar.Children.Add(new TextBlock { Text = "Procurando telas…", Style = (Style)FindResource("Sub") });
             var telas = await Task.Run(() => DisplayService.Listar());
             var lay = GarantirLayoutRestaurar(telas);
+            DisplayService.AtualizarCodigos(lay, telas);
             PainelTelasRestaurar.Children.Clear();
 
             CheckBox Interruptor(string path, string nome, string info, bool marcado)

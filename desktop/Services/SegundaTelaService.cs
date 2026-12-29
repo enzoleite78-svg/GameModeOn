@@ -594,12 +594,11 @@ namespace GameModeOn.Services
         {
             if (Estado.TelasAntes.Count == 0) return;
             // só mexe se as telas ainda estão como nós deixamos (se a pessoa trocou de modo, vale o que ela fez)
-            var agora = DisplayService.Listar().Where(t => t.Ativa).Select(t => t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (Cfg.ApagarMonitorDepois && agora.SetEquals(Estado.TelasDepois))
+            if (Cfg.ApagarMonitorDepois && DisplayService.SaoAsAcesas(Estado.TelasDepois))
             {
                 var som = AudioService.LerPadroes();
                 var r = DisplayService.AplicarLayout(new LayoutTelas { Nome = "Antes da Segunda Tela", TelasAtivas = Estado.TelasAntes });
-                if (r.ok && Estado.PrincipalAntes != "") DisplayService.TornarPrincipal(Estado.PrincipalAntes);
+                if (r.ok && Estado.PrincipalAntes != "") DisplayService.TornarPrincipal(DisplayService.CaminhoAtual(Estado.PrincipalAntes));
                 AudioService.ManterPadroes(som);
                 Log.Info("Segunda Tela: telas devolvidas: " + r.msg);
             }
@@ -611,7 +610,8 @@ namespace GameModeOn.Services
         public static string MonitorAlvo()
         {
             var telas = DisplayService.Listar();
-            var t = telas.FirstOrDefault(x => Cfg.Monitor != "" && x.Path.Equals(Cfg.Monitor, StringComparison.OrdinalIgnoreCase));
+            var escolhido = DisplayService.CaminhoAtual(Cfg.Monitor, telas);
+            var t = telas.FirstOrDefault(x => escolhido != "" && x.Path.Equals(escolhido, StringComparison.OrdinalIgnoreCase));
             if (t != null) return t.Path;
             var sun = SunshineInfo.Ler();
             t = telas.FirstOrDefault(x => sun.Monitor != "" && x.Nome == sun.Monitor && !x.Principal);
@@ -629,7 +629,7 @@ namespace GameModeOn.Services
             var som = AudioService.LerPadroes();
             var r = DisplayService.AplicarLayout(new LayoutTelas { Nome = "Segunda Tela", TelasAtivas = depois });
             if (!r.ok) { Estado.TelasAntes = new(); Estado.TelasDepois = new(); Guardar(); return r; }
-            if (principal != "") DisplayService.TornarPrincipal(principal);   // a TV continua sendo a tela do jogo
+            if (principal != "") DisplayService.TornarPrincipal(DisplayService.CaminhoAtual(principal));   // a TV continua sendo a tela do jogo
             AudioService.ManterPadroes(som);
             return r;
         }
